@@ -19,6 +19,7 @@ namespace Kairisei.Recovery
         private BattleShot[] battleDirection;
         private int battleDirectionIndex;
         private float battleDirectionTime;
+        private Quaternion battleCameraBaseRotation;
         private BattleView battleView;
 
         private sealed class BattleShot
@@ -29,8 +30,10 @@ namespace Kairisei.Recovery
             public BattleView View;
             public string Playlist;
             public int RoleId, RetiringMember;
+            public float EventLength;
+            public BattleDirectionEvent[] Events;
             public float Length => RetiringMember != 0 ? PartBreakDuration
-                : Camera == null ? Motion.length : Mathf.Max(Motion.length, Camera.length);
+                : Mathf.Max(EventLength, Camera == null ? Motion.length : Mathf.Max(Motion.length, Camera.length));
         }
 
         private void TryStartBattleEntry()
@@ -108,21 +111,26 @@ namespace Kairisei.Recovery
         {
             if (!BattleAssetKey(name)) throw new InvalidDataException("Invalid Chimera action name: " + name);
             TextAsset script = content.Load<TextAsset>(ChimeraActionBundle, ChimeraActionPath + "actionlist/" + name + ".txt");
-            string motion = null;
+            string motion = null, events = null;
             string[] camera = null;
             using (var reader = new StringReader(script.text))
             {
                 for (string line = reader.ReadLine(); line != null; line = reader.ReadLine())
                 {
                     string[] row = line.Split(',');
-                    if (row[0] == "Enemy" && row.Length == 5) motion = row[2];
+                    if (row[0] == "Enemy" && row.Length == 5)
+                    {
+                        motion = row[2];
+                        events = row[3];
+                    }
                     if (row[0] == "Camera" && row.Length == 6) camera = row;
                 }
             }
-            if (!BattleAssetKey(motion) || camera == null)
+            if (!BattleAssetKey(motion) || !BattleAssetKey(events) || camera == null)
                 throw new InvalidDataException("Invalid Chimera action script: " + name);
 
             var shot = new BattleShot { Motion = LoadChimeraClip("motion", motion) };
+            BindBattleDirectionEvents(shot, events);
             switch (camera[1])
             {
                 case "Animation" when camera[4] == "Enemy" && BattleAssetKey(camera[2]) && BattleAssetKey(camera[3]):
@@ -206,6 +214,9 @@ namespace Kairisei.Recovery
             battleDirection = shots.ToArray();
             battleDirectionIndex = 0;
             battleDirectionTime = 0;
+            battleShotStart = 0;
+            battleTintDuration = 0;
+            battleShakeDuration = 0;
             ConfigureBattleShot();
             SampleBattleDirection();
         }
@@ -213,6 +224,7 @@ namespace Kairisei.Recovery
         private void ConfigureBattleShot()
         {
             BattleShot shot = battleDirection[battleDirectionIndex];
+            nextBattleEvent = 0;
             if (shot.RetiringMember != 0) PlayBattleIdle();
             else battleEnemyMotion.Stop();
             if (shot.Camera == null)
@@ -221,6 +233,7 @@ namespace Kairisei.Recovery
                 return;
             }
             battleWorldCamera.transform.SetParent(battleEnemy, false);
+            battleCameraBaseRotation = Quaternion.identity;
             battleWorldCamera.nearClipPlane = 0.05f;
         }
 
@@ -228,17 +241,19 @@ namespace Kairisei.Recovery
         {
             if (battleDirection == null) return;
             battleDirectionTime += Time.deltaTime;
-            if (battleDirectionTime >= battleDirection[battleDirectionIndex].Length)
+            while (battleDirectionTime >= battleDirection[battleDirectionIndex].Length)
             {
-                bool leavingPartBreak = battleDirection[battleDirectionIndex].RetiringMember != 0;
-                battleDirectionTime -= battleDirection[battleDirectionIndex].Length;
+                BattleShot previous = battleDirection[battleDirectionIndex];
+                SampleBattleEvents(previous, previous.Length);
+                battleShotStart += previous.Length;
+                battleDirectionTime -= previous.Length;
                 if (++battleDirectionIndex == battleDirection.Length)
                 {
                     FinishBattleDirection();
                     return;
                 }
                 ConfigureBattleShot();
-                if (leavingPartBreak || battleDirection[battleDirectionIndex].RetiringMember != 0)
+                if (previous.RetiringMember != 0 || battleDirection[battleDirectionIndex].RetiringMember != 0)
                     RenderSoloBattle();
             }
             SampleBattleDirection();
@@ -247,14 +262,19 @@ namespace Kairisei.Recovery
         private void SampleBattleDirection()
         {
             BattleShot shot = battleDirection[battleDirectionIndex];
+            SampleBattleEvents(shot, battleDirectionTime);
             if (shot.RetiringMember != 0)
             {
                 SamplePartBreakHud();
                 return;
             }
             shot.Motion.SampleAnimation(battleEnemyMotion.gameObject, Mathf.Min(battleDirectionTime, shot.Motion.length));
+            Transform camera = battleWorldCamera.transform;
+            camera.localRotation = battleCameraBaseRotation;
             if (shot.Camera != null)
-                shot.Camera.SampleAnimation(battleWorldCamera.gameObject, Mathf.Min(battleDirectionTime, shot.Camera.length));
+                shot.Camera.SampleAnimation(camera.gameObject, Mathf.Min(battleDirectionTime, shot.Camera.length));
+            battleCameraBaseRotation = camera.localRotation;
+            ApplyBattleCameraShake(camera);
             UpdateSoloBattleCamera();
         }
 
@@ -262,6 +282,7 @@ namespace Kairisei.Recovery
         {
             if (battleDirection == null) return;
             battleDirection = null;
+            SetBattleMapTint(Color.white);
             SetBattleView(battlePlacement.All);
             PlayBattleIdle();
             RenderSoloBattle();
@@ -281,6 +302,7 @@ namespace Kairisei.Recovery
             camera.SetParent(battleWorldRoot.transform, false);
             camera.localPosition = battlePlacement.Root + view.Position;
             camera.localRotation = Quaternion.LookRotation(view.Target - view.Position);
+            battleCameraBaseRotation = camera.localRotation;
             battleWorldCamera.nearClipPlane = view.NearClip;
             UpdateSoloBattleCamera();
         }

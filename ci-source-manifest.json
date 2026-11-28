@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T08:54:33.321Z",
+  "generatedAt": "2026-11-28T09:07:04.114Z",
   "stage": "order06-09-0.0.14",
   "gameplayReady": false,
   "files": [
@@ -2925,8 +2925,13 @@
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattleDirection.cs",
-      "bytes": 13499,
-      "sha256": "b74a81c70caa2082bb661548c3ff1999c54c8599a02f8ef360ccd69782e66d3f"
+      "bytes": 14524,
+      "sha256": "85bae7c05090ca221c8963617ed0f2fcb07ff6871c76110f2dd88ae6466801ac"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattleEvents.cs",
+      "bytes": 6358,
+      "sha256": "eb5e468e858873bbe19233060bf10ad958c9c31acb38e163703d69a50659adbf"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattlePartBreak.cs",
@@ -2935,8 +2940,8 @@
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattleWorld.cs",
-      "bytes": 8599,
-      "sha256": "54a7bddad33c5c3d59daa70504706f08f7d41708e03262d49fcc32c811ae1b12"
+      "bytes": 8739,
+      "sha256": "8bb8c7016d5688e2dc2b806e9482bd3febd3c57204dee162f0d136582394a70b"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloResult.cs",
@@ -4224,7 +4229,7 @@
       "sha256": "79842a51cab9bf4a3b997b4a0c605ad67c563af3659edb0edee8972fab2c41de"
     }
   ],
-  "bytes": 94629837,
+  "bytes": 94637360,
   "privacy": "Explicit source, synthetic fixtures, tests and acceptance evidence only; original DLLs, user account data, saves, credentials, licenses and local tools are excluded.",
-  "execution": "Windows Unity isolated integration and Unity 6000.3.26f1 managed API preflight passed for the Chimera candidate. IPA and device execution remain pending."
+  "execution": "Windows Unity isolated integration verified Chimera direction, authored tint and shake. Unity 6000.3.26f1 managed API preflight passed. IPA and target device validation remain pending."
 }

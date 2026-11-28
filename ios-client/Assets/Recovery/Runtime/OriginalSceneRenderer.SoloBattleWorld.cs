@@ -124,7 +124,7 @@ namespace Kairisei.Recovery
                 if (battleEnemyMotion == null || battleEnemyMotion.GetClip(BattleIdleAnimation) == null)
                     throw new InvalidDataException("Original Chimera model has no idle animation.");
                 PlayBattleIdle();
-                Instantiate(stage, battleWorldRoot.transform, false);
+                BindBattleMapTint(Instantiate(stage, battleWorldRoot.transform, false));
 
                 var cameraObject = new GameObject("OriginalBattleCamera");
                 cameraObject.transform.SetParent(battleWorldRoot.transform, false);
@@ -166,6 +166,9 @@ namespace Kairisei.Recovery
             battleWorldCamera = null;
             battleDirection = null;
             ClearPartBreakHud();
+            battleMapRenderers = null;
+            battleShadowRenderer = null;
+            battleMapTint = Color.white;
             battleEnemy = null;
             battleEnemyMotion = null;
         }
