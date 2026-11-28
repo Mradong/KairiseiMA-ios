@@ -192,6 +192,7 @@ namespace Kairisei.Recovery
 
         public void RefreshContent()
         {
+            ClearSoloBattleWorld();
             homeResourcesReady = false;
             JObject updated = JObject.Parse(content.Load<TextAsset>(BundleName, "originalscenes").text);
             if ((int?)updated["schemaVersion"] != 1 || !(updated["definitions"] is JArray definitions) ||
@@ -241,6 +242,7 @@ namespace Kairisei.Recovery
 
         private void ShowScene(string name, JObject definition)
         {
+            if (name != SoloBattleScene) ClearSoloBattleWorld();
             ClearHomeBanners();
             homeBanner = null;
             homeBannerItem = null;
@@ -960,6 +962,8 @@ namespace Kairisei.Recovery
                 titleMotion.Sample(Time.unscaledTime);
             }
             if (worldCamera != null) worldCamera.fieldOfView = 45f * (4f / 3f) / worldCamera.aspect;
+            TickBattleDirection();
+            UpdateSoloBattleCamera();
             for (int i = 0; i < widgets.Count; i++)
             {
                 Widget widget = widgets[i];
@@ -1321,6 +1325,7 @@ namespace Kairisei.Recovery
         }
         private void OnDestroy()
         {
+            ClearSoloBattleWorld();
             ClearHomeBanners();
             visibleBattlePortraits.Clear();
             ReleaseHiddenBattlePortraits();

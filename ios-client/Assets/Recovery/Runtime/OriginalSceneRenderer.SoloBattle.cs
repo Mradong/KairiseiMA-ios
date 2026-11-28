@@ -38,6 +38,28 @@ namespace Kairisei.Recovery
             var nodes = new Dictionary<string, JObject>();
             deckActions.Clear();
             workPage = null;
+            SyncSoloBattleWorld();
+            ClearPartBreakHud();
+            if (battleDirection != null)
+            {
+                CopyWorkNode(source, nodes, PassButton);
+                SetWorkAxis(nodes["1703931505913403"], 0, 0);
+                nodes[PassButton]["active"] = true;
+                string skip = battleDirection[0].Playlist == BattleEntryPlaylist ? "battle-skip-entry" : "battle-skip-skill";
+                nodes[PassButton]["deckAction"] = skip;
+                deckActions.Add(skip, FinishBattleDirection);
+                int retiringMember = battleDirection[battleDirectionIndex].RetiringMember;
+                if (retiringMember != 0) CopyWorkNode(source, nodes, EnemySet);
+                var directionNodes = new JArray(nodes.Values);
+                if (retiringMember != 0)
+                {
+                    AddCombatantHealth(healthPlate, directionNodes, selecting: false);
+                    AddPartBreakHud(directionNodes, healthPlate, retiringMember);
+                }
+                ShowScene(SoloBattleScene, new JObject { { "name", SoloBattleScene }, { "nodes", directionNodes } });
+                if (retiringMember != 0) BindPartBreakHud();
+                return;
+            }
             foreach (string id in new[] { HandGroup, EnemySet, TurnPlate, "1875609422105747" }) CopyWorkNode(source, nodes, id);
             // Use the neutral TeamBtUI strip for live numbers. The original turn
             // plate has a remaining-turn caption baked into its texture.
@@ -191,9 +213,7 @@ namespace Kairisei.Recovery
                 bool ally = member <= 4;
                 if (maximum <= 0 || (!ally && hp <= 0)) continue;
                 string key = "battle-target-" + member;
-                float x = ally ? (member - 2.5f) * 156 : ((member - 5) % 4 - 1.5f) * 170;
-                float y = ally ? -35 : 144 + 46 * ((member - 5) / 4);
-                var center = new Vector2(x, y);
+                Vector2 center = BattleHealthCenter(member);
                 JObject tile = BattleNode(plate, key, EnemySet, center);
                 tile["scale"] = new JArray(150, 32, 1);
                 if (selecting && focusedBattleSlot > 0 && hp > 0 && (ally || soloBattle.IsTargetable(member)))
@@ -203,7 +223,7 @@ namespace Kairisei.Recovery
                     deckActions.Add(key, () => SelectBattleTarget(target));
                 }
                 int slot = member - 5;
-                if (party != null && slot >= 0 && slot < party.Count)
+                if (battleWorldRoot == null && party != null && slot >= 0 && slot < party.Count)
                 {
                     string picture = ((long)party[slot]).ToString(CultureInfo.InvariantCulture);
                     if (battlePortraitCatalog["portraits"][picture] is JArray portrait)
@@ -213,6 +233,14 @@ namespace Kairisei.Recovery
                 BattleLabel(output, key + "-hp", EnemySet, center, 15,
                     $"{(ally ? "我方" : "敌方")} {(ally ? member : member - 4)}  {hp}/{maximum}");
             }
+        }
+
+        private static Vector2 BattleHealthCenter(int member)
+        {
+            bool ally = member <= 4;
+            float x = ally ? (member - 2.5f) * 156 : ((member - 5) % 4 - 1.5f) * 170;
+            float y = ally ? -35 : 144 + 46 * ((member - 5) / 4);
+            return new Vector2(x, y);
         }
 
         private static void AddBattlePortrait(JArray output, string id, Vector2 position, JArray portrait)
@@ -329,7 +357,11 @@ namespace Kairisei.Recovery
             try
             {
                 if (soloBattle.Phase == CnSoloBattlePhase.NextWave) soloBattle.AdvanceWave();
-                else soloBattle.SubmitSoloTurn(soloPicks.ToArray());
+                else
+                {
+                    soloBattle.SubmitSoloTurn(soloPicks.ToArray());
+                    TryStartBattleRoundDirection();
+                }
                 soloPicks.Clear();
                 focusedBattleSlot = 0;
                 RenderSoloBattle();

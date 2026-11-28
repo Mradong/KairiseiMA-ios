@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-27T01:30:18.297Z",
-  "stage": "connection-and-synthetic-native-validation",
+  "generatedAt": "2026-11-28T08:54:33.321Z",
+  "stage": "order06-09-0.0.14",
   "gameplayReady": false,
   "files": [
     {
@@ -10,8 +10,8 @@
     },
     {
       "path": ".github/workflows/build-ios.yml",
-      "bytes": 4696,
-      "sha256": "6dd5f7b4313b28034e0af575ec24466d8e081efd2d966feb7731bd7c500c91d5"
+      "bytes": 5195,
+      "sha256": "45ade9727a0af4d7cdcf9fb1b8f6cfffd47b98d85dc716f837ca2d004dc8673e"
     },
     {
       "path": ".gitignore",
@@ -1544,14 +1544,49 @@
       "sha256": "98457d7ef4536beb761e7c79e5fd8b742d9ee14a88406cd63a6185af7c42a0d2"
     },
     {
+      "path": "ios-client/Assets/Recovery/Editor/NativeValidationBattle.json",
+      "bytes": 6160,
+      "sha256": "99b48730aa41eab0453cf81e58ecac7fac66dc3ad511fa5669a4cb60fcc596be"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Editor/NativeValidationTables.json",
+      "bytes": 4052,
+      "sha256": "d7d0444203438e6da22f52f6147bdeec967bd08bd618990078bcdd83eae35fc2"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Editor/NativeValidationTrace.json",
+      "bytes": 4949,
+      "sha256": "51614e0e42bd36f4d4639d1bc348a3cb24ac966ae58e2adff2f68d907bf8d0cb"
+    },
+    {
       "path": "ios-client/Assets/Recovery/Editor/RecoveryBuild.cs",
-      "bytes": 4698,
-      "sha256": "d73187e2fb4ecc67cc2a37ddd5e7e4780c0f125441619540505eccdd3923c31a"
+      "bytes": 6605,
+      "sha256": "985bd82b279b7665303a736b658da721defe9f24781049b905e064e65fe2fe4f"
     },
     {
       "path": "ios-client/Assets/Recovery/Editor/RecoveryContentBuild.cs",
-      "bytes": 10048,
-      "sha256": "cc0a71b2ed7f6bb9a54d957f6a0c5972c6a5dbc53342fe5524aeed19ece08b45"
+      "bytes": 20061,
+      "sha256": "861fc11204df47d6d3dfe1e6799c526f44b00a6e83306e1352e6b873079b29d4"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Editor/RecoveryTitle.png",
+      "bytes": 3807118,
+      "sha256": "65ec90c1b8839196aa2dc8e5a4bec098071f83165cca7284dedfb2d6fbd508f0"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Editor/RecoveryTitle.png.meta",
+      "bytes": 2787,
+      "sha256": "6c7e76c2264d618fd2b431ab245b133bb9bf462a0b895f26b79c2060971a72f6"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalSceneContent/OriginalSceneMotion.json",
+      "bytes": 31052,
+      "sha256": "d303052eab082c9cd0060e15e20999c391254aff04e0baeb8151d7ab9a5e5e07"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalSceneContent/OriginalSceneMotion.json.meta",
+      "bytes": 155,
+      "sha256": "66e279a0d386bb413266f926d774c1ca49140ffe368dc2edfcc5bb2930ae7c3e"
     },
     {
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/OriginalScenes.json",
@@ -1682,6 +1717,346 @@
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-ff8ecb8fcb131401.png",
       "bytes": 8413,
       "sha256": "604c2677ea91b548c4911dd404a6b27581d457f45ebb161084571c953fccc523"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/OriginalCards.json",
+      "bytes": 1236147,
+      "sha256": "40b5154705934aed087eb9dfd34d9545c7c5ffad087c22a08123d0f4d02c6e21"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/OriginalEnemyPortraits.json",
+      "bytes": 229284,
+      "sha256": "d0e7b58dbcaf2619e24e6e4e94b0593606104a992e340dd7eaca7b6a3cc5e14e"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/OriginalWork.json",
+      "bytes": 3521219,
+      "sha256": "ed79ffa04f4f30c3091445bd1c85b49450ed91e916f6746e48545207e7693e9b"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/card-icon-10000010.png",
+      "bytes": 130751,
+      "sha256": "c77a58f86927ea48d55cbd3bf76e2931ddd996c22d391a92b3b1910f933d8016"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/card-icon-10000018.png",
+      "bytes": 153762,
+      "sha256": "75bc1f505bebd2ffbba6e234f3d2ab85dd8c2696c1109f0db7ce76b2d8b4df59"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/card-icon-10000022.png",
+      "bytes": 143693,
+      "sha256": "19b586d944abc4515507feffb1a7834fe252dc207cb6476c019d944ee54f976a"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/card-icon-10000026.png",
+      "bytes": 136832,
+      "sha256": "c8e8dc81c32eb099a92e12cabcaa2cc82bfd1c8d0c6fb1e716c601589894bbfc"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/card-icon-10000030.png",
+      "bytes": 127019,
+      "sha256": "fd531c714ae42b212f3b29a4d8c794f44a3b8a004f632ec1be69a838c2258e46"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/card-icon-10000034.png",
+      "bytes": 156316,
+      "sha256": "556e55a97dd92fc84ecc01e19caaf94ffc46798fde67c591989dd4b82906a53e"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/card-icon-10000038.png",
+      "bytes": 136008,
+      "sha256": "3d82cce9a55e4d3be6270e85feea915d93834991fc0341c8a44fe5b8fc316fbf"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/card-icon-10000042.png",
+      "bytes": 150237,
+      "sha256": "f53f4a9402e7f2c8cf770521a99060be562be59f6f779e3aef19feea5ad5669e"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/card-icon-10000046.png",
+      "bytes": 161343,
+      "sha256": "171350648d387a219904d22df0b1e282252fb4a6610afefaa3e4893a8690fb09"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/card-icon-10000050.png",
+      "bytes": 127820,
+      "sha256": "730b729072c6e43933f29c0ccbfcc01aab5d80ca7a788b7967056bba2c33548b"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-001bfe7ed05c783b.png",
+      "bytes": 975441,
+      "sha256": "327a255f5605abb53a6072dcef21eb1c23859a40fa57de0a85816fb95514250d"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-01e34acf84ecc4d0.png",
+      "bytes": 36073,
+      "sha256": "440b4fdde87d7d0b631bf5b53b2f8feb3fd1d71bb8fb431009b29b28e89090bf"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-034cf1ce187064ee.png",
+      "bytes": 438444,
+      "sha256": "d050635e4593a441b91f33f9233c6a377a503db04c4c34925af99231932eec16"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-0603c06797064c98.png",
+      "bytes": 377450,
+      "sha256": "cada5680f4c2e4eb95ea33c10e0ea5feb693f0913fe8d98dc99e165139258b1b"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-0f4ad84ddf48246e.png",
+      "bytes": 21321,
+      "sha256": "da83c70c28c0e59ec9587444b6b54cd1114baa7b07c033918f2346c97b720edb"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-1947d3f090fe9ef8.png",
+      "bytes": 859503,
+      "sha256": "e2a9077bd4e7dcf8645417d830620dad73d8c4c1a85c6ce6a3dafa282fd5e774"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-1dd4f9d198690127.png",
+      "bytes": 26684,
+      "sha256": "e770bf03b6dbfee5acad3313db4d6fa19556b42a0c5aa32574d6d97ff64aa8a2"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-24eae463388aa5db.png",
+      "bytes": 1672842,
+      "sha256": "bcbd5ef8e12cbde9b602780c63fb80e0e13b93184e77db9798197cc703ae2a2d"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-2595fa389ce03794.png",
+      "bytes": 1484817,
+      "sha256": "594de8968388dfa3c8ae40b8b78ec04f3ef29b18c6a19e5cf3b055f0dc03294a"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-2843fcb14b098c08.png",
+      "bytes": 179667,
+      "sha256": "a72a9f057c79b844e3ab0178b4a366e6cc537d1d923630eb2e03c265977a52aa"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-30f1b35c4515705f.png",
+      "bytes": 423113,
+      "sha256": "83479669db55fac32bce192d0a0f374364a6ec7a8c71bf406ba17e4717a560fa"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-38d127d428470f31.png",
+      "bytes": 561946,
+      "sha256": "f00ea3dcad372fb95563c94e555b01e2bf8fc15533294a17c63477c53b6d709f"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-3a7fbe827614d280.png",
+      "bytes": 203568,
+      "sha256": "ab2ff4af7741761f213c53f309d6bd9f7b352c6287a57cf23a2ec14b49d3962f"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-3fe439ed91e24e12.png",
+      "bytes": 1258184,
+      "sha256": "754cb3727e1456b9b70aacac3ea21a968ac9daf91cc7a857e9ccb8d5489aede9"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-450b5a4d4f4fdcde.png",
+      "bytes": 1221311,
+      "sha256": "4c050eea1d2f593b40d065119290075c111aa78f3a42e96679ba70af0e83a8ae"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-4afa2b94d482fe22.png",
+      "bytes": 637440,
+      "sha256": "bef63dcc83459a6c395c4be0d052ffa3b50a854f6042578afd26c5c990e4019a"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-4bbda95d7ae5caa4.png",
+      "bytes": 77261,
+      "sha256": "695749b2dd1679baac95ea2ed08d60ee4e5d739497837cb5c299757056ff77f7"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-4dcd5c84b5ebc5cb.png",
+      "bytes": 92613,
+      "sha256": "65705ac1bcd40aed5db531ae042faca617e35f286b56f6750f4d73735a0f52be"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-4e238e6452fd5dc5.png",
+      "bytes": 447109,
+      "sha256": "389c026f0914241e3bb47f109c805ee733085ef16ae9219191804894f06b3931"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-4e688e4d142e470b.png",
+      "bytes": 13798,
+      "sha256": "be8d5f431f4f366492a92e1cf65d0ebd4268df2e29b10bbbae1dc702df1e76e5"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-4fdf0a33bf77659e.png",
+      "bytes": 1577396,
+      "sha256": "96c7b425ed9897181903a17ea5717b73a2d8b98bb5a6cac0559afd0e8512c8e7"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-575ecc9ce30976ca.png",
+      "bytes": 62830,
+      "sha256": "c6bcc3302ffd95d87c5c3bc0e12ad522c2bcb12a5407eb98fd355cb789657e94"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-61eccf54190a90bf.png",
+      "bytes": 225190,
+      "sha256": "70529e7843f25ef73f6fef2f39217cb0a602fb956ad631ba850fbeaebb4e5581"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-620a23cb7aba0b2b.png",
+      "bytes": 543707,
+      "sha256": "5b908a8f8ab2fea7ef18b6effa67584850c1583c43ea61e760ee6360496c423e"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-620d480dfc5f7c0f.png",
+      "bytes": 80002,
+      "sha256": "49428284f3051f8cb4a272b575b1454d38ab91d24758855da7cf86e5cae11eb2"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-62d6c4ff032eefa5.png",
+      "bytes": 1588401,
+      "sha256": "37ec8b80bdfeef45c4e555680000e26f742c41145cddd056f2e9605581c6ad13"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-64fc2824d1b47868.png",
+      "bytes": 625903,
+      "sha256": "25dbffb4a56a013080a1cc89307c6d760b1b9f5a88d832320bead76655b10edd"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-6e9b00e7d54b4acd.png",
+      "bytes": 16758,
+      "sha256": "5c6de66deed9655ca9268958c8658d22423a53380526b83e083157542e3bcc6a"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-70721440c2a3b173.png",
+      "bytes": 120317,
+      "sha256": "8511699a8970057074b29d18134d67c07bb84715ee4688bfe5270e0701b536c3"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-70f42b62d9f38ae2.png",
+      "bytes": 52517,
+      "sha256": "9ecfd6b8548c4977a40c38e3f5f051e3f0757196913abc9b44e0cf146639d7d3"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-71b8d000dd592c6f.png",
+      "bytes": 185285,
+      "sha256": "6e3ea8f3097b3d722f81d269cdb9cf793611db54fd3f1b40fd09420e8fad4536"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-7a4541def71d1f53.png",
+      "bytes": 31148,
+      "sha256": "8efb2b79e6bf547f38e555cc963ae8deb1678a93ade2663c3e80aaa0457c669d"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-7bb031ca67b7873a.png",
+      "bytes": 510808,
+      "sha256": "139bba838bd41a819ceca10e4777ff7cfb4ad568338b215c74d04f75374a5c5d"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-7cc7655d9cf3a7bc.png",
+      "bytes": 86875,
+      "sha256": "1c4b891f6488a5983971e534d561530417c9d0ecfa2fb1b8ab938b443afce181"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-83e0558b93bbaa08.png",
+      "bytes": 26150,
+      "sha256": "2e82cd618557d1b6589ae395d4fedc5f755f5237ce2751798b720a843945a51d"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-85943642d145aa63.png",
+      "bytes": 309315,
+      "sha256": "1d065f0e8a29311d7815417c69d369e4e71bdcc693103da6ab553acc631dbd77"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-859faa9dd5d364b1.png",
+      "bytes": 337851,
+      "sha256": "f796e7b70ab15529d5e25e601b32828b187abeda763799e9f6a3f55a83e9a901"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-88ea2c7ff7808521.png",
+      "bytes": 339551,
+      "sha256": "2234ebfe1577df2572b65df76e1c236dc0814f786e49e11576f1dcfd1fba0cc7"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-90c82fd520f4cd4a.png",
+      "bytes": 1687432,
+      "sha256": "66a67e4eb1acbe14b9bb4c730204ea8f82e0d20116a3c2090be5d68ee7c5b9cc"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-92c1c78a43089582.png",
+      "bytes": 428051,
+      "sha256": "b3cff52ae345846a0ede931c4837497639c1584bb099154aa43ad0ced849493c"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-97629943dd176c55.png",
+      "bytes": 638237,
+      "sha256": "528f9ca0f43fc2abf29995564ca5d9c095c446acfe4fdf2fe9cfbf32051550df"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-a463c3c88685e94a.png",
+      "bytes": 247378,
+      "sha256": "8ba920a42578cd68621c30191431cbbb97bad75a33264ee301b22388edbc3100"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-b0e6f6eef15f31ca.png",
+      "bytes": 1092208,
+      "sha256": "511771fd82b05b114e48563910595d7e858e0076c415254023f68550d80b3697"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-b5080a6df5c21276.png",
+      "bytes": 733539,
+      "sha256": "6cb9f0788f7d16a354c5fd15875258344a6828acddf9938c9764621774ee3b5d"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-be668a95fbb133a7.png",
+      "bytes": 450680,
+      "sha256": "b0cc32bcf15d412bfae351e53732fb563d27d96dca6fd5d24f8a77729b252c32"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-bfe71eb065acf08a.png",
+      "bytes": 365784,
+      "sha256": "9bc112880e9a06800b37eddb8fc9c0f995fce47c2d364a585151a4f30c7f26d1"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-c260169b74f98bbe.png",
+      "bytes": 1668339,
+      "sha256": "e73dd2a101d6ffdb7f084840b965f8005ccc07992e9984c3733448a8a8cfec84"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-d182e1453455a933.png",
+      "bytes": 230372,
+      "sha256": "3a999179a9b57b70a5c173f7b69f6a152acd96a3a7f4a4471341084b6f7922a7"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-d26161c1cc9b8265.png",
+      "bytes": 25282,
+      "sha256": "66b004bbb8e3f05f04d17f6e5b201192ff0e4406f5b1eec9f02d8d17276e93c1"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-d6ea5d0889e549c1.png",
+      "bytes": 256205,
+      "sha256": "3a23b84dce2cf9d60f78b8de8f083c672a0fd92ec2af73e38e4121c85615926b"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-dd69df63ca389696.png",
+      "bytes": 594790,
+      "sha256": "2c347b92dfefd1a1f5508e009e960e59ff2c724a823d0f22cec0753f8d6a119e"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-e02df5c447a99bd0.png",
+      "bytes": 34012,
+      "sha256": "d2a088294210e75bfc7953ac4f94d72f8a8e22c5a811fa6ca69100e5d6e4665e"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-e374a1f0855d6013.png",
+      "bytes": 190475,
+      "sha256": "893e53cc5646583e21edfcb5450a24ed646b4b2f5878dc419bbbf728f07a0aef"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-e4cf9bc2a3f0502e.png",
+      "bytes": 196664,
+      "sha256": "5663f2314fc843c9fb5e45a96ed8a6a82bb9f0e705cebb0809120c8f3d65ab91"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalWorkContent/original-f91f9c310ced6de0.png",
+      "bytes": 525010,
+      "sha256": "6719bc4e6047f94fe951a601453f6c806112ab1c37f03e8eb9dd4b26111aee07"
     },
     {
       "path": "ios-client/Assets/Recovery/OriginalWorldContent/Material/material-647.mat",
@@ -2454,31 +2829,6 @@
       "sha256": "5f29169f0dafc17546351dc11206f5752ab0aed1d9336213049f406ebaf55105"
     },
     {
-      "path": "ios-client/Assets/Recovery/Resources/NativeValidationBattle.json",
-      "bytes": 6160,
-      "sha256": "99b48730aa41eab0453cf81e58ecac7fac66dc3ad511fa5669a4cb60fcc596be"
-    },
-    {
-      "path": "ios-client/Assets/Recovery/Resources/NativeValidationTables.json",
-      "bytes": 4052,
-      "sha256": "d7d0444203438e6da22f52f6147bdeec967bd08bd618990078bcdd83eae35fc2"
-    },
-    {
-      "path": "ios-client/Assets/Recovery/Resources/NativeValidationTrace.json",
-      "bytes": 4949,
-      "sha256": "51614e0e42bd36f4d4639d1bc348a3cb24ac966ae58e2adff2f68d907bf8d0cb"
-    },
-    {
-      "path": "ios-client/Assets/Recovery/Resources/OriginalSceneMotion.json",
-      "bytes": 31052,
-      "sha256": "d303052eab082c9cd0060e15e20999c391254aff04e0baeb8151d7ab9a5e5e07"
-    },
-    {
-      "path": "ios-client/Assets/Recovery/Resources/OriginalSceneMotion.json.meta",
-      "bytes": 155,
-      "sha256": "66e279a0d386bb413266f926d774c1ca49140ffe368dc2edfcc5bb2930ae7c3e"
-    },
-    {
       "path": "ios-client/Assets/Recovery/Resources/OriginalSceneUI.shader",
       "bytes": 1517,
       "sha256": "77429c2887866684116bffbd375777b709f9c3e6c079d23b9b94ddb00a824f02"
@@ -2504,29 +2854,29 @@
       "sha256": "d72575b8344011918072248aa451c0f16f1ca57589785caebf189c59ec1e39af"
     },
     {
-      "path": "ios-client/Assets/Recovery/Resources/RecoveryTitle.png",
-      "bytes": 3807118,
-      "sha256": "65ec90c1b8839196aa2dc8e5a4bec098071f83165cca7284dedfb2d6fbd508f0"
-    },
-    {
-      "path": "ios-client/Assets/Recovery/Resources/RecoveryTitle.png.meta",
-      "bytes": 2787,
-      "sha256": "6c7e76c2264d618fd2b431ab245b133bb9bf462a0b895f26b79c2060971a72f6"
-    },
-    {
       "path": "ios-client/Assets/Recovery/Runtime/CnEntryFlow.cs",
-      "bytes": 5126,
-      "sha256": "93b0c47ac19cbb630329112740364495c7828439159587957ca174de063208f3"
+      "bytes": 5973,
+      "sha256": "43bb75434af8de0b39943d28666c22e88901a05eef78b6eab1c990bbe56a7b94"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/CnEntryJournal.cs",
-      "bytes": 2316,
-      "sha256": "34a4dbf69fdcfbe83f0b4b130e5070b2ccf5a590e096b50827c8ba97c6df30e2"
+      "bytes": 9230,
+      "sha256": "24d6dae4984fa502f74e94a38ed5b6ded09bb0f0c4d4d139712cc3d0d5bff89c"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/CnProtocol.cs",
-      "bytes": 38004,
-      "sha256": "58d1ac65880ba35a6478d32936461c294a61625fa3ddfcddd2691e7a35c3a651"
+      "bytes": 72173,
+      "sha256": "fbe1f5c39c736a585fe44fe0f5172f4d2605bd0028a0a73ae8d040dff16c0454"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/CnSoloBattleSession.cs",
+      "bytes": 25321,
+      "sha256": "4b02001c4a86fdb6c80c1c71b1212f3d60e39976dd02ae3c6e1cfd3b861fc943"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/CnSoloRoundJournal.cs",
+      "bytes": 3016,
+      "sha256": "8b7262888b3ddb932e36a8669991f091e388b945070d8fa6a5e2975c3ee6d2bc"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/CombatTableSet.cs",
@@ -2540,8 +2890,8 @@
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/NativeRegisteredBattle.cs",
-      "bytes": 13369,
-      "sha256": "e1b05d6a86064ff3f8575b954fd17907b91bcf3f1e6e8c9c8676afa83bf1a06e"
+      "bytes": 19873,
+      "sha256": "789fcfb0cd526ca4e66ece86607adda366f135d796bdb4e6039ee8fb3d00ecce"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalLive2DShaders.cs",
@@ -2564,9 +2914,44 @@
       "sha256": "3e32a0b672ad45e1a668373ead64a53e92545862608f8999db4fbb17f62463f6"
     },
     {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.Deck.cs",
+      "bytes": 16284,
+      "sha256": "041817dacbe2032826b94fae58f078a2acde1eebcdcb8d1202212f49df9918b8"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattle.cs",
+      "bytes": 19988,
+      "sha256": "035705e8569aafd4e34f7e72e4444aeb09b2aa86399fb2b819138703d5a3f038"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattleDirection.cs",
+      "bytes": 13499,
+      "sha256": "b74a81c70caa2082bb661548c3ff1999c54c8599a02f8ef360ccd69782e66d3f"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattlePartBreak.cs",
+      "bytes": 4840,
+      "sha256": "d11c41ad5f07d544e9d0a29d6cdd4603df996d988f63282bcc1ac120dd715b4c"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattleWorld.cs",
+      "bytes": 8599,
+      "sha256": "54a7bddad33c5c3d59daa70504706f08f7d41708e03262d49fcc32c811ae1b12"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloResult.cs",
+      "bytes": 6017,
+      "sha256": "42a228dfc560f35eb7e3ec5c919ec0738c63a8b6476b470617c5f652ab235603"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.Work.cs",
+      "bytes": 16618,
+      "sha256": "c0c0e94ef108247887cc869183ce2b1afb50a0a92a404d45198fbf0025e9a2e2"
+    },
+    {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.cs",
-      "bytes": 67191,
-      "sha256": "cbe1a64f859ecaa4f9e287f82a20674c9984ab4f9880f8f8cb372c327ba7ffd7"
+      "bytes": 71554,
+      "sha256": "c604ea730260f80a897c7b5d549bce86d5fc815a50eeb0b5574525df587c949a"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneSprite.shader",
@@ -2585,18 +2970,18 @@
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/RecoveryBootstrap.cs",
-      "bytes": 29232,
-      "sha256": "1007f69d63fa55a2e3293a5a40fb5a5e068ba8ba72e0e509f116dc2dab035681"
+      "bytes": 62740,
+      "sha256": "395691bdbddc9e2507c3d97698b9731eab658ca0751b797db016e2b8eafa4518"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/RecoveryContent.cs",
-      "bytes": 8463,
-      "sha256": "ee9eb897602301e6312c039365dc4e81dd2797e4e3f30547f9f533d8740d2313"
+      "bytes": 9881,
+      "sha256": "3b1fa8c3578337e3efc9333f7a013abe2e1a35a712fbdaf8f3360e5ecaf2bcea"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/RecoveryContentLoader.cs",
-      "bytes": 12284,
-      "sha256": "1d536012f6eab2445b50e1fca75ba996bb11666561296eeda5eafbda90022c6f"
+      "bytes": 23547,
+      "sha256": "837050b25fe9180adfb507aa4c553963620f03121c3473f621c62e6575c3a511"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/link.xml",
@@ -2605,8 +2990,8 @@
     },
     {
       "path": "ios-client/Packages/manifest.json",
-      "bytes": 349,
-      "sha256": "9d1038014d523351c9cc7da4076345fb61b87a959b98d5649a97f729e209ba27"
+      "bytes": 393,
+      "sha256": "fed4fc4a5c9ba2f6ec54492f933ed7d4a5a84317cca91d02f4171c77f4da655a"
     },
     {
       "path": "ios-client/ProjectSettings/ProjectVersion.txt",
@@ -2640,8 +3025,8 @@
     },
     {
       "path": "native/bridge/input_journal.go",
-      "bytes": 3153,
-      "sha256": "28498cb4bc00d5df47b937e53bb411a26564dd01a807c1fe37a3ab57a17db14d"
+      "bytes": 3265,
+      "sha256": "b1d6caeada8fcb720ced02271b16d4213b770860b783e18a9e961312b1685fb4"
     },
     {
       "path": "native/bridge/main.go",
@@ -2680,13 +3065,18 @@
     },
     {
       "path": "native/bridge/registered_next.go",
-      "bytes": 2684,
-      "sha256": "29ef0a0d1d150b4447ac4c024971ebacd0e9e4e2fcec13e2829f15823d80271b"
+      "bytes": 3025,
+      "sha256": "85f47706327e12fd2fe5df29bebe89bd71dcd160c2cd40ba98fc62b778840394"
     },
     {
       "path": "native/bridge/registered_skill.go",
       "bytes": 5920,
       "sha256": "0a0fb6c8406bf255a4ab7b14a3a1799873c558d836a883fffbc271587833e292"
+    },
+    {
+      "path": "native/bridge/registered_solo.go",
+      "bytes": 10751,
+      "sha256": "900e86cd481e05d1700cc2032364ae4b9d484b2dd07b60332370b0959cb04b13"
     },
     {
       "path": "native/bridge/registered_sphere.go",
@@ -2710,8 +3100,8 @@
     },
     {
       "path": "native/bridge/session.go",
-      "bytes": 17746,
-      "sha256": "d00ab24c3d76a54765f138c56fcd534bd1c0dc4de1408543132f6a7b9c79e886"
+      "bytes": 17815,
+      "sha256": "c1a82617cf7bf5f60b27317afcb02aaea5a7778e34cc7d477eddceb8f12ba91c"
     },
     {
       "path": "native/bridge/session_test.go",
@@ -2775,8 +3165,8 @@
     },
     {
       "path": "scripts/Build-UnsignedIPA.sh",
-      "bytes": 2983,
-      "sha256": "fdbe83508abe950f82ab10d163b40ca93d14d0b99edd008999d37d5417018430"
+      "bytes": 3371,
+      "sha256": "c8bc214de209bf7299724abd4f5335b53f1abcbd4f160c8f930ff673cfa89585"
     },
     {
       "path": "scripts/Collect-Order03-Remaining.cmd",
@@ -3515,8 +3905,8 @@
     },
     {
       "path": "scripts/verify-ios-build.mjs",
-      "bytes": 9771,
-      "sha256": "5dd0533a88d83ca919db32529b2cde31bf30837094df994a0bb6db2c8cee5eb3"
+      "bytes": 11262,
+      "sha256": "def288c8eb0853825df64e91abed3a1395ca2cbd3ccc14df1fd0808a69afaee9"
     },
     {
       "path": "server-ios/server/internal/cnbootstrap/ios_character_flow_test.go",
@@ -3834,7 +4224,7 @@
       "sha256": "79842a51cab9bf4a3b997b4a0c605ad67c563af3659edb0edee8972fab2c41de"
     }
   ],
-  "bytes": 60844903,
+  "bytes": 94629837,
   "privacy": "Explicit source, synthetic fixtures, tests and acceptance evidence only; original DLLs, user account data, saves, credentials, licenses and local tools are excluded.",
-  "execution": "Order05 0.0.10 checked by Unity Direct3D Windows preview, including the restored top-right menu toggle; ARM64 build and iPhone validation remain separate."
+  "execution": "Windows Unity isolated integration and Unity 6000.3.26f1 managed API preflight passed for the Chimera candidate. IPA and device execution remain pending."
 }

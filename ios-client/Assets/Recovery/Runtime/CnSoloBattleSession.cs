@@ -26,6 +26,21 @@ namespace Kairisei.Recovery
         public bool Trapped { get; internal set; }
     }
 
+    internal enum CnEnemyCueKind { Skill, Charge, PartBreak }
+
+    internal readonly struct CnEnemyCue
+    {
+        public readonly CnEnemyCueKind Kind;
+        public readonly int Member, RoleId;
+
+        public CnEnemyCue(CnEnemyCueKind kind, int member, int roleId = 0)
+        {
+            Kind = kind;
+            Member = member;
+            RoleId = roleId;
+        }
+    }
+
     // Selected formations already have an account-scoped pending-entry marker.
     // This session owns the native context and projects its commands for battle presentation.
     public sealed class CnSoloBattleSession : IDisposable
@@ -37,7 +52,7 @@ namespace Kairisei.Recovery
         {
             Turn = 1, End = 2, Health = 3, Parameters = 6, ContinueWait = 10, Cost = 12, Target = 13,
             CostBlock = 14, CardIdentity = 23, CardCost = 27, CardState = 29,
-            PartsBreak = 80, EnemyBreak = 81, Retire = 82, ResumeEnemy = 106
+            Skill = 50, Charge = 74, PartsBreak = 80, EnemyBreak = 81, Retire = 82, ResumeEnemy = 106
         }
         private readonly NativeRegisteredBattle battle;
         private readonly CnSoloRoundJournal journal;
@@ -52,16 +67,19 @@ namespace Kairisei.Recovery
         private readonly List<CnBattleHandCard>[] hands = new List<CnBattleHandCard>[PartySize + 1];
         private readonly List<string> completedWaveJournals = new List<string>();
         private readonly List<string> transcript = new List<string>();
+        private readonly List<CnEnemyCue> enemyCues = new List<CnEnemyCue>();
         private bool disposed;
         private int end;
         private Operation pausedAfter;
         private string lastPaidContinue;
         public CnSoloBattlePhase Phase { get; private set; }
+        internal bool HasRecordedAction => journal.Records.Count > 1;
         public int Wave { get; private set; }
         public long EnemyPartyId => (long)openingWaves[Wave - 1]["enemy_partyid"];
         public int Turn { get; private set; }
         public int TurnLimit { get; private set; }
         public IReadOnlyList<string> LastResults { get { return transcript.AsReadOnly(); } }
+        internal IReadOnlyList<CnEnemyCue> LastEnemyCues => enemyCues;
 
         public static CnSoloBattleSession Open(CnEntryJournal entry, string openingResponse, string contentId, Func<NativeRegisteredBattle> createBattle)
         {
@@ -113,7 +131,8 @@ namespace Kairisei.Recovery
         public long Health(int member) { return health[member]; }
         public long MaximumHealth(int member) { return maximumHealth[member]; }
         public bool IsRetired(int member) { return retired[member]; }
-        public bool IsTargetable(int member) { return targets[member]; }
+        // The native target flags can outlive a defeated enemy at a wave boundary.
+        public bool IsTargetable(int member) { return targets[member] && health[member] > 0; }
         public int AvailableCost(int member) { return Math.Max(0, costs[member] - costBlocks[member]); }
         public IReadOnlyList<CnBattleHandCard> Hand(int member) { return hands[member].AsReadOnly(); }
 
@@ -279,7 +298,7 @@ namespace Kairisei.Recovery
                     int slot = (int)pick[0], target = (int)pick[1];
                     var card = hands[member].Find(item => item.Slot == slot);
                     if (card == null || card.Sealed || !used.Add(slot) || target < 0 || target > LastTarget ||
-                        target > PartySize && !targets[target])
+                        target > PartySize && !IsTargetable(target))
                         throw new InvalidDataException("选择的卡牌或目标当前不可用。");
                     totalCost += card.Cost;
                     slots[index] = slot;
@@ -300,6 +319,7 @@ namespace Kairisei.Recovery
         private void RunAction(JObject action, string[] commands)
         {
             transcript.Clear();
+            enemyCues.Clear();
             JToken paid = action["paidContinue"];
             if (paid != null || action["declineContinue"] != null)
             {
@@ -453,7 +473,15 @@ namespace Kairisei.Recovery
                     case ResultCommand.Retire:
                         retired[Int(cells, 1)] = true;
                         break;
+                    case ResultCommand.Skill when cells.Length > 6 && Int(cells, 1) > PartySize:
+                        enemyCues.Add(new CnEnemyCue(CnEnemyCueKind.Skill, Int(cells, 1), Int(cells, 6)));
+                        break;
+                    case ResultCommand.Charge when cells.Length > 3 && Int(cells, 1) > PartySize:
+                        enemyCues.Add(new CnEnemyCue(CnEnemyCueKind.Charge, Int(cells, 1), Int(cells, 3)));
+                        break;
                     case ResultCommand.PartsBreak:
+                        enemyCues.Add(new CnEnemyCue(CnEnemyCueKind.PartBreak, Int(cells, 1)));
+                        goto case ResultCommand.EnemyBreak;
                     case ResultCommand.EnemyBreak:
                         SetEnemyDeadBit(Int(cells, 1), Int(cells, 5) != 0);
                         break;
