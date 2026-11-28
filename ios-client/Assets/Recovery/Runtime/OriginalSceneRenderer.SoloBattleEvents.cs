@@ -8,19 +8,33 @@ namespace Kairisei.Recovery
 {
     public sealed partial class OriginalSceneRenderer
     {
+        private enum BattleEventKind { Shake, Tint, Effect }
+
         private readonly struct BattleDirectionEvent
         {
+            public readonly BattleEventKind Kind;
             public readonly float Time, Duration, Shake;
             public readonly Color MapTint;
-            public readonly bool ChangesMap;
+            public readonly GameObject Effect;
+            public readonly Transform Anchor;
+            public readonly bool FollowAnchor;
 
-            public BattleDirectionEvent(float time, float duration, float shake, Color mapTint, bool changesMap)
+            public BattleDirectionEvent(BattleEventKind kind, float time, float duration, float shake, Color mapTint) : this()
             {
+                Kind = kind;
                 Time = time;
                 Duration = duration;
                 Shake = shake;
                 MapTint = mapTint;
-                ChangesMap = changesMap;
+            }
+
+            public BattleDirectionEvent(float time, GameObject effect, Transform anchor, bool followAnchor) : this()
+            {
+                Kind = BattleEventKind.Effect;
+                Time = time;
+                Effect = effect;
+                Anchor = anchor;
+                FollowAnchor = followAnchor;
             }
         }
 
@@ -33,6 +47,7 @@ namespace Kairisei.Recovery
         private float battleTintStart, battleTintDuration, battleShakeStart, battleShakeDuration, battleShakeStrength;
         private float battleShotStart;
         private int nextBattleEvent;
+        private readonly List<GameObject> battleEffects = new List<GameObject>();
 
         private void BindBattleDirectionEvents(BattleShot shot, string name)
         {
@@ -47,18 +62,79 @@ namespace Kairisei.Recovery
                     if (values.Length != 5) throw new InvalidDataException("Invalid Chimera map tint: " + name);
                     Color color = new Color(BattleEventNumber(values[0]), BattleEventNumber(values[1]),
                         BattleEventNumber(values[2]), BattleEventNumber(values[3])) / 255f;
-                    events.Add(new BattleDirectionEvent(cue.time, BattleEventNumber(values[4]), 0, color, true));
+                    events.Add(new BattleDirectionEvent(BattleEventKind.Tint, cue.time, BattleEventNumber(values[4]), 0, color));
                 }
                 else if (cue.functionName == "CameraShake")
                 {
                     string[] values = cue.stringParameter.Split('/');
                     if (values.Length != 2) throw new InvalidDataException("Invalid Chimera camera shake: " + name);
-                    events.Add(new BattleDirectionEvent(cue.time, BattleEventNumber(values[1]),
-                        BattleEventNumber(values[0]), default, false));
+                    events.Add(new BattleDirectionEvent(BattleEventKind.Shake, cue.time, BattleEventNumber(values[1]),
+                        BattleEventNumber(values[0]), default));
+                }
+                else if (cue.functionName == "CreateEffect" || cue.functionName == "CreateNodeEffect")
+                {
+                    BattleDirectionEvent? effect = ReadBattleEffect(cue);
+                    if (effect.HasValue) events.Add(effect.Value);
                 }
             }
             shot.EventLength = clip.length;
             shot.Events = events.ToArray();
+        }
+
+        private BattleDirectionEvent? ReadBattleEffect(AnimationEvent cue)
+        {
+            string[] values = cue.stringParameter.Split('/');
+            string name = values[values.Length - 1].Trim().ToLowerInvariant();
+            if (values.Length > 2 || !BattleAssetKey(name)) return null;
+            // The generic EnemySkillSet cue uses an EeL script-driven effect.
+            if (!name.StartsWith("ef_btl_3d_emt002", StringComparison.Ordinal)) return null;
+
+            try
+            {
+                GameObject prefab = content.LoadOptional<GameObject>("effect/prefabs/prefab_btl_3d_emt002.dat",
+                    "assets/resources/04_effect_assets/prefab/btl/3d/" + name + ".prefab");
+                if (prefab != null)
+                {
+                    if (prefab.GetComponentInChildren<Renderer>(true) == null) return null;
+                    Transform anchor = battleEnemy;
+                    if (values.Length == 2)
+                        foreach (Transform node in battleEnemy.GetComponentsInChildren<Transform>(true))
+                            if (node.name == values[0])
+                            {
+                                anchor = node;
+                                break;
+                            }
+                    return new BattleDirectionEvent(cue.time, prefab, anchor, cue.functionName == "CreateNodeEffect");
+                }
+                Debug.LogWarning("Original Chimera effect was not found: " + name);
+            }
+            catch (InvalidDataException error)
+            {
+                Debug.LogWarning("Original Chimera effect " + name + ": " + error.Message);
+            }
+            return null;
+        }
+
+        private void SpawnBattleEffect(BattleShot shot, BattleDirectionEvent cue)
+        {
+            // Sample the emitter pose at the authored cue even when a frame crosses the cue.
+            shot.Motion.SampleAnimation(battleEnemyMotion.gameObject, Mathf.Min(cue.Time, shot.Motion.length));
+            Transform parent = cue.FollowAnchor ? cue.Anchor : battleWorldRoot.transform;
+            GameObject instance = Instantiate(cue.Effect, cue.Anchor.position, cue.Anchor.rotation, parent);
+            foreach (Transform node in instance.GetComponentsInChildren<Transform>(true))
+                node.gameObject.layer = BattleWorldLayer;
+            battleEffects.Add(instance);
+        }
+
+        private void ClearBattleEffects()
+        {
+            foreach (GameObject effect in battleEffects)
+                if (effect != null)
+                {
+                    effect.SetActive(false);
+                    Destroy(effect);
+                }
+            battleEffects.Clear();
         }
 
         private static float BattleEventNumber(string value)
@@ -84,19 +160,23 @@ namespace Kairisei.Recovery
             {
                 BattleDirectionEvent cue = events[nextBattleEvent++];
                 float start = battleShotStart + cue.Time;
-                if (cue.ChangesMap)
+                switch (cue.Kind)
                 {
-                    battleTintFrom = BattleTintAt(start);
-                    battleTintTo = cue.MapTint;
-                    battleTintStart = start;
-                    battleTintDuration = cue.Duration;
-                    if (cue.Duration == 0) SetBattleMapTint(cue.MapTint);
-                }
-                else
-                {
-                    battleShakeStart = start;
-                    battleShakeDuration = cue.Duration;
-                    battleShakeStrength = cue.Shake;
+                    case BattleEventKind.Tint:
+                        battleTintFrom = BattleTintAt(start);
+                        battleTintTo = cue.MapTint;
+                        battleTintStart = start;
+                        battleTintDuration = cue.Duration;
+                        if (cue.Duration == 0) SetBattleMapTint(cue.MapTint);
+                        break;
+                    case BattleEventKind.Shake:
+                        battleShakeStart = start;
+                        battleShakeDuration = cue.Duration;
+                        battleShakeStrength = cue.Shake;
+                        break;
+                    case BattleEventKind.Effect:
+                        SpawnBattleEffect(shot, cue);
+                        break;
                 }
             }
             SetBattleMapTint(BattleTintAt(battleShotStart + time));

@@ -165,6 +165,7 @@ namespace Kairisei.Recovery
             battleWorldRoot = null;
             battleWorldCamera = null;
             battleDirection = null;
+            battleEffects.Clear();
             ClearPartBreakHud();
             battleMapRenderers = null;
             battleShadowRenderer = null;

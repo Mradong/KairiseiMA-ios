@@ -282,6 +282,7 @@ namespace Kairisei.Recovery
         {
             if (battleDirection == null) return;
             battleDirection = null;
+            ClearBattleEffects();
             SetBattleMapTint(Color.white);
             SetBattleView(battlePlacement.All);
             PlayBattleIdle();

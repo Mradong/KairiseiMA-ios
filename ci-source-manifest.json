@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T09:07:04.114Z",
+  "generatedAt": "2026-11-28T09:48:52.722Z",
   "stage": "order06-09-0.0.14",
   "gameplayReady": false,
   "files": [
@@ -2925,13 +2925,13 @@
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattleDirection.cs",
-      "bytes": 14524,
-      "sha256": "85bae7c05090ca221c8963617ed0f2fcb07ff6871c76110f2dd88ae6466801ac"
+      "bytes": 14558,
+      "sha256": "7e530ffc1b9df02016855ec9065ac892988541920a08d0014c0db87b7e383add"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattleEvents.cs",
-      "bytes": 6358,
-      "sha256": "eb5e468e858873bbe19233060bf10ad958c9c31acb38e163703d69a50659adbf"
+      "bytes": 10257,
+      "sha256": "187289a7683882185e3592eeb031280368253f45b63aa590ad9aa379312a674b"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattlePartBreak.cs",
@@ -2940,8 +2940,8 @@
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattleWorld.cs",
-      "bytes": 8739,
-      "sha256": "8bb8c7016d5688e2dc2b806e9482bd3febd3c57204dee162f0d136582394a70b"
+      "bytes": 8774,
+      "sha256": "a542c283ad7f1044a829e4e9d518a72f27e2e67da8a0ebfc4de9a996d93ecbe5"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloResult.cs",
@@ -2995,8 +2995,8 @@
     },
     {
       "path": "ios-client/Packages/manifest.json",
-      "bytes": 393,
-      "sha256": "fed4fc4a5c9ba2f6ec54492f933ed7d4a5a84317cca91d02f4171c77f4da655a"
+      "bytes": 442,
+      "sha256": "861763a6d62092d8d2d1e3687517259b005b59cbcfe62bd65295fd6fe14170e4"
     },
     {
       "path": "ios-client/ProjectSettings/ProjectVersion.txt",
@@ -4229,7 +4229,7 @@
       "sha256": "79842a51cab9bf4a3b997b4a0c605ad67c563af3659edb0edee8972fab2c41de"
     }
   ],
-  "bytes": 94637360,
+  "bytes": 94641377,
   "privacy": "Explicit source, synthetic fixtures, tests and acceptance evidence only; original DLLs, user account data, saves, credentials, licenses and local tools are excluded.",
-  "execution": "Windows Unity isolated integration verified Chimera direction, authored tint and shake. Unity 6000.3.26f1 managed API preflight passed. IPA and target device validation remain pending."
+  "execution": "Local Unity with Go candidate verified the original Chimera native particle cues and cleanup. Published iOS bundles verified against release hashes, Unity 6000.3.26f1 iOS target loaded original particle prefabs, and managed API preflight passed. IPA and target device validation remain pending."
 }
