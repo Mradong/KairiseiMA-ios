@@ -164,6 +164,8 @@ namespace Kairisei.Recovery
             }
             battleWorldRoot = null;
             battleWorldCamera = null;
+            if (battleSound != null) battleSound.Stop();
+            battleSound = null;
             battleDirection = null;
             battleEffects.Clear();
             ClearPartBreakHud();

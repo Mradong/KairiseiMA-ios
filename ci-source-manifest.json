@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T09:48:52.722Z",
+  "generatedAt": "2026-11-28T10:24:59.465Z",
   "stage": "order06-09-0.0.14",
   "gameplayReady": false,
   "files": [
@@ -1561,7 +1561,7 @@
     {
       "path": "ios-client/Assets/Recovery/Editor/RecoveryBuild.cs",
       "bytes": 6605,
-      "sha256": "985bd82b279b7665303a736b658da721defe9f24781049b905e064e65fe2fe4f"
+      "sha256": "b7a4709ae727190b1def8b1e8c1b7dde31faec7a142741805aa134df221755d5"
     },
     {
       "path": "ios-client/Assets/Recovery/Editor/RecoveryContentBuild.cs",
@@ -2920,18 +2920,18 @@
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattle.cs",
-      "bytes": 19988,
-      "sha256": "035705e8569aafd4e34f7e72e4444aeb09b2aa86399fb2b819138703d5a3f038"
+      "bytes": 19986,
+      "sha256": "63bc6f7a4394856332bdc0272cdabd6aac284c5c0335549a591b1ee934073a95"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattleDirection.cs",
-      "bytes": 14558,
-      "sha256": "7e530ffc1b9df02016855ec9065ac892988541920a08d0014c0db87b7e383add"
+      "bytes": 14944,
+      "sha256": "fa77256e8371282cf6385855100f85ea2c5705f53f3cebfdb2d99da62c71c3f1"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattleEvents.cs",
-      "bytes": 10257,
-      "sha256": "187289a7683882185e3592eeb031280368253f45b63aa590ad9aa379312a674b"
+      "bytes": 12143,
+      "sha256": "53d09abf8414c2981b04292d32d5400e9c994bfd5bfed2c19285e25e86d7a268"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattlePartBreak.cs",
@@ -2940,8 +2940,8 @@
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattleWorld.cs",
-      "bytes": 8774,
-      "sha256": "a542c283ad7f1044a829e4e9d518a72f27e2e67da8a0ebfc4de9a996d93ecbe5"
+      "bytes": 8863,
+      "sha256": "b4ecade5e557fbcbba49799a32759021f11a634043563b59a78acb5602205a94"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloResult.cs",
@@ -4229,7 +4229,7 @@
       "sha256": "79842a51cab9bf4a3b997b4a0c605ad67c563af3659edb0edee8972fab2c41de"
     }
   ],
-  "bytes": 94641377,
+  "bytes": 94643736,
   "privacy": "Explicit source, synthetic fixtures, tests and acceptance evidence only; original DLLs, user account data, saves, credentials, licenses and local tools are excluded.",
-  "execution": "Local Unity with Go candidate verified the original Chimera native particle cues and cleanup. Published iOS bundles verified against release hashes, Unity 6000.3.26f1 iOS target loaded original particle prefabs, and managed API preflight passed. IPA and target device validation remain pending."
+  "execution": "Windows Unity and local Go exercised original Chimera SE playback; Unity 6000.3.26f1 built and read back 17 original cues in the separate iOS server resource. IPA and device acceptance remain pending."
 }

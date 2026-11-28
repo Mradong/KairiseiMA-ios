@@ -50,7 +50,11 @@ namespace Kairisei.Recovery
                 if (cue.Kind == CnEnemyCueKind.PartBreak)
                 {
                     if (cue.Member >= 6 && cue.Member <= 8)
-                        shots.Add(new BattleShot { RetiringMember = cue.Member, View = battlePlacement.All });
+                    {
+                        AudioClip clip = LoadBattleSound(BattlePartBreakSound);
+                        shots.Add(new BattleShot { RetiringMember = cue.Member, View = battlePlacement.All,
+                            Events = clip == null ? null : new[] { new BattleDirectionEvent(0, clip) } });
+                    }
                     continue;
                 }
                 string playlist = ChimeraSkillPlaylist(cue);
@@ -276,6 +280,12 @@ namespace Kairisei.Recovery
             battleCameraBaseRotation = camera.localRotation;
             ApplyBattleCameraShake(camera);
             UpdateSoloBattleCamera();
+        }
+
+        private void SkipBattleDirection()
+        {
+            if (battleSound != null) battleSound.Stop();
+            FinishBattleDirection();
         }
 
         private void FinishBattleDirection()

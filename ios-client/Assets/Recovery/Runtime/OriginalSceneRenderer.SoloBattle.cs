@@ -47,7 +47,7 @@ namespace Kairisei.Recovery
                 nodes[PassButton]["active"] = true;
                 string skip = battleDirection[0].Playlist == BattleEntryPlaylist ? "battle-skip-entry" : "battle-skip-skill";
                 nodes[PassButton]["deckAction"] = skip;
-                deckActions.Add(skip, FinishBattleDirection);
+                deckActions.Add(skip, SkipBattleDirection);
                 int retiringMember = battleDirection[battleDirectionIndex].RetiringMember;
                 if (retiringMember != 0) CopyWorkNode(source, nodes, EnemySet);
                 var directionNodes = new JArray(nodes.Values);

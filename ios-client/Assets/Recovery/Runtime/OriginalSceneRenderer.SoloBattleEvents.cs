@@ -8,7 +8,9 @@ namespace Kairisei.Recovery
 {
     public sealed partial class OriginalSceneRenderer
     {
-        private enum BattleEventKind { Shake, Tint, Effect }
+        internal const string BattleAudioBundle = "recovery/battle-audio.dat";
+        private const int BattlePartBreakSound = 1048000;
+        private enum BattleEventKind { Shake, Tint, Effect, Sound }
 
         private readonly struct BattleDirectionEvent
         {
@@ -16,6 +18,7 @@ namespace Kairisei.Recovery
             public readonly float Time, Duration, Shake;
             public readonly Color MapTint;
             public readonly GameObject Effect;
+            public readonly AudioClip Sound;
             public readonly Transform Anchor;
             public readonly bool FollowAnchor;
 
@@ -36,6 +39,13 @@ namespace Kairisei.Recovery
                 Anchor = anchor;
                 FollowAnchor = followAnchor;
             }
+
+            public BattleDirectionEvent(float time, AudioClip sound) : this()
+            {
+                Kind = BattleEventKind.Sound;
+                Time = time;
+                Sound = sound;
+            }
         }
 
         private static readonly int BattleMapColor = Shader.PropertyToID("_Color");
@@ -48,6 +58,7 @@ namespace Kairisei.Recovery
         private float battleShotStart;
         private int nextBattleEvent;
         private readonly List<GameObject> battleEffects = new List<GameObject>();
+        private AudioSource battleSound;
 
         private void BindBattleDirectionEvents(BattleShot shot, string name)
         {
@@ -76,9 +87,40 @@ namespace Kairisei.Recovery
                     BattleDirectionEvent? effect = ReadBattleEffect(cue);
                     if (effect.HasValue) events.Add(effect.Value);
                 }
+                else if (cue.functionName == "PlaySE" && LoadBattleSound(cue.intParameter) is AudioClip sound)
+                    events.Add(new BattleDirectionEvent(cue.time, sound));
             }
             shot.EventLength = clip.length;
             shot.Events = events.ToArray();
+        }
+
+        private AudioClip LoadBattleSound(int id)
+        {
+            if (id <= 0) return null;
+            try
+            {
+                return content.LoadOptional<AudioClip>(BattleAudioBundle, "se-" + id.ToString(CultureInfo.InvariantCulture));
+            }
+            catch (InvalidDataException error)
+            {
+                Debug.LogWarning("Original battle sound " + id + ": " + error.Message);
+                return null;
+            }
+        }
+
+        private void PlayBattleSound(AudioClip clip)
+        {
+            float volume = Mathf.Clamp01(PlayerPrefs.GetFloat("SEVolume", 1));
+            if (clip == null || volume == 0) return;
+            if (battleSound == null)
+            {
+                GameObject source = battleWorldCamera.gameObject;
+                if (FindFirstObjectByType<AudioListener>() == null) source.AddComponent<AudioListener>();
+                battleSound = source.AddComponent<AudioSource>();
+                battleSound.playOnAwake = false;
+                battleSound.spatialBlend = 0;
+            }
+            battleSound.PlayOneShot(clip, volume);
         }
 
         private BattleDirectionEvent? ReadBattleEffect(AnimationEvent cue)
@@ -176,6 +218,9 @@ namespace Kairisei.Recovery
                         break;
                     case BattleEventKind.Effect:
                         SpawnBattleEffect(shot, cue);
+                        break;
+                    case BattleEventKind.Sound:
+                        PlayBattleSound(cue.Sound);
                         break;
                 }
             }

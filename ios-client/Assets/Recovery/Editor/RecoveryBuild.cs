@@ -12,7 +12,7 @@ namespace Kairisei.Recovery.Editor
     public static class RecoveryBuild
     {
         private const string ScenePath = "Assets/Recovery/Scenes/Title.unity";
-        private const string CandidateContentId = "3a8dd5dbb2c7ba6524592aab4ef498c5b0dce98e09f67d4298371cf521720bcc";
+        private const string CandidateContentId = "e0cc7c9fa97b540dc78ffb1e8a070d625f244f8bae2f0b4d2fdadf710c6badbe";
 
         [Serializable]
         private sealed class BuildStage
