@@ -117,6 +117,7 @@ namespace Kairisei.Recovery
         public long State { get; internal set; }
         public long Locked { get; internal set; }
         public string Category { get; internal set; }
+        public CnSoloEntryRules EntryRules { get; internal set; }
         public JObject Wire { get; internal set; }
     }
 
@@ -125,8 +126,124 @@ namespace Kairisei.Recovery
         public long Seed { get; internal set; }
         public long StartTime { get; internal set; }
         public int EndTurn { get; internal set; }
+        public bool ContinueAllowed { get; internal set; }
+        public CnSoloPlayerLoadout Player { get; internal set; }
         public JArray Battles { get; internal set; }
         public JObject Wire { get; internal set; }
+    }
+
+    public sealed class CnSoloBattleReport
+    {
+        internal readonly long UserId;
+        internal readonly JObject Wire;
+        public long BossId { get { return (long)Wire["bossid"]; } }
+        public bool Cleared { get { return (int)Wire["is_clear"] == 1; } }
+
+        internal CnSoloBattleReport(long userId, JObject wire) { UserId = userId; Wire = wire; }
+
+        public string CreateRequest(string sessionKey) { return CnProtocol.CreateSessionRequest(sessionKey, Wire); }
+    }
+
+    public sealed class CnSoloBattleReceipt
+    {
+        internal readonly JObject Wire;
+        internal CnSoloBattleReceipt(JObject wire) { Wire = wire; }
+        public string Rejection { get { return (string)Wire["rejection"]; } }
+        public bool Cleared { get { return (int?)Wire["is_clear"] == 1; } }
+        public long BattlePoints { get { return (long)Wire["bp"]; } }
+        public long MaximumBattlePoints { get { return (long)Wire["bp_max"]; } }
+        public JArray Rewards { get { return (JArray)Wire["rewards"].DeepClone(); } }
+    }
+
+    // Retain the exact ordered selection independently of the current login session.
+    public sealed class CnSoloBattleSelection
+    {
+        public long UserId { get; private set; }
+        public long BossId { get; private set; }
+        public int ArthurType { get; private set; }
+        public int DeckIndex { get; private set; }
+        internal JArray Partners { get; private set; }
+        internal string ContentId { get; set; }
+        internal long AdmissionTicket { get; set; }
+
+        internal CnSoloBattleSelection(long userId, long bossId, int arthurType, int deckIndex, JArray partners)
+        {
+            UserId = userId;
+            BossId = bossId;
+            ArthurType = arthurType;
+            DeckIndex = deckIndex;
+            Partners = (JArray)partners.DeepClone();
+        }
+
+        // Preflight and recovery submit the same selection body with the current session.
+        public string CreateRequest(string sessionKey)
+        {
+            return CnProtocol.CreateSoloBattleStartRequest(sessionKey, BossId, ArthurType, DeckIndex, Partners, AdmissionTicket, null);
+        }
+
+        internal bool SameParty(CnSoloBattleSelection other)
+        {
+            return other != null && UserId == other.UserId && BossId == other.BossId && ArthurType == other.ArthurType &&
+                DeckIndex == other.DeckIndex && JToken.DeepEquals(Partners, other.Partners);
+        }
+    }
+
+    public sealed class CnSoloBattlePreparation
+    {
+        internal CnSoloBattleSelection Selection { get; set; }
+        public CnSoloBattleStart Opening { get; internal set; }
+        public int BattlePointCost { get; internal set; }
+        public int ItemId { get; internal set; }
+        public int ItemCost { get; internal set; }
+        internal string Digest { get; set; }
+
+        public string CreateStartRequest(string sessionKey)
+        {
+            return CnProtocol.CreateSoloBattleStartRequest(sessionKey, Selection.BossId, Selection.ArthurType,
+                Selection.DeckIndex, Selection.Partners, Selection.AdmissionTicket, Digest);
+        }
+    }
+
+    // Point-in-time loadout from the authenticated player's selected deck.
+    public sealed class CnSoloPlayerLoadout
+    {
+        public long UserId { get; internal set; }
+        public long ArthurType { get; internal set; }
+        public long Index { get; internal set; }
+        public long Health { get; internal set; }
+        internal JObject Wire { get; set; }
+
+        // Keep the loadout tied to the inventory snapshot the player reviewed.
+        public bool Matches(CnDeck deck, CnCardCollection inventory)
+        {
+            if (deck == null || inventory == null || ArthurType != deck.ArthurType || Index != deck.Index ||
+                !JToken.DeepEquals(Wire["leader_card_idx"], deck.Wire["3"])) return false;
+            return MatchCards((JArray)Wire["deck"], deck.Cards, inventory) &&
+                MatchCards((JArray)Wire["support_deck"], deck.Support, inventory);
+        }
+
+        // Compare slot order, card instances' published definitions and available progression fields.
+        private static bool MatchCards(JArray wire, long[] slots, CnCardCollection inventory)
+        {
+            if (wire.Count != slots.Length) return false;
+            for (int index = 0; index < slots.Length; index++)
+            {
+                var entry = (JObject)wire[index];
+                long cardId = (long)entry["cardid"];
+                if (slots[index] == 0 && cardId == 0) continue;
+                CnCard card;
+                if (!inventory.Cards.TryGetValue(slots[index], out card) || card.CardId != cardId ||
+                    card.Level != (long)entry["lv"] || !MatchIfPresent(card.Wire["5"], entry["love"]) ||
+                    !MatchIfPresent(card.Wire["6"], entry["skill_lv"]) || !MatchIfPresent(card.Wire["17"], entry["fame"])) return false;
+            }
+            return true;
+        }
+
+        // Older CardShow2 profiles may omit auxiliary progression fields.
+        private static bool MatchIfPresent(JToken reviewed, JToken current)
+        {
+            return reviewed == null || JToken.DeepEquals(reviewed, current);
+        }
     }
 
     public sealed class CnSoloPartner
@@ -139,34 +256,184 @@ namespace Kairisei.Recovery
         public JObject Wire { get; internal set; }
     }
 
+    // Decode the lobby's stage and slot restrictions before building an admission request.
+    public sealed class CnSoloEntryRules
+    {
+        private readonly int[] roles = { 1, 2, 3, 4 };
+        private readonly int[] sources = new int[4];
+        private readonly bool alchemist, onlyOwnDecks;
+        public bool AllowsSolo { get; private set; }
+
+        // Follow the service: the first entry-limit row is authoritative, with ordinary slots as the default.
+        internal CnSoloEntryRules(long stageType, JObject boss)
+        {
+            alchemist = stageType == 19 || stageType == 20;
+            onlyOwnDecks = ReadRule(boss, "1", 0, Int32.MaxValue) != 0;
+            AllowsSolo = ReadRule(boss, "24", 0, Int32.MaxValue) != 3;
+            JToken limits = boss["entry_limit"];
+            if (limits == null || limits.Type == JTokenType.Null) return;
+            var rows = limits as JArray;
+            if (rows == null) throw new FormatException("关卡编队限制格式无效。");
+            if (rows.Count == 0) return;
+            var slots = rows[0] as JObject;
+            if (slots == null) throw new FormatException("关卡编队槽位格式无效。");
+            for (int slot = 0; slot < roles.Length; slot++)
+            {
+                string prefix = "slot" + (slot + 1);
+                roles[slot] = ReadRule(slots, prefix + "_arthur_type", -1, 4);
+                sources[slot] = ReadRule(slots, prefix + "_partner_type", 0, 2);
+            }
+        }
+
+        // The service defaults omitted scalar fields to zero. Reject unknown slot restrictions.
+        private static int ReadRule(JObject fields, string field, int minimum, int maximum)
+        {
+            JToken token = fields[field];
+            if (token == null || token.Type == JTokenType.Null) return 0;
+            if (token.Type != JTokenType.Integer || (long)token < minimum || (long)token > maximum)
+                throw new FormatException("关卡编队限制无效：" + field);
+            return (int)token;
+        }
+
+        // The controlled deck takes the first eligible slot. Borrow-only slots cannot host it.
+        private int PlayerSlot(long role)
+        {
+            if (!AllowsSolo || role < 1 || role > 4) return -1;
+            for (int slot = 0; slot < roles.Length; slot++)
+                if (sources[slot] != 2 && (roles[slot] == 0 || roles[slot] == role)) return slot;
+            return -1;
+        }
+
+        // Determine which primary decks can be offered for this stage.
+        public bool AllowsPlayer(long role) { return alchemist ? AllowsSolo && role == 5 : PlayerSlot(role) >= 0; }
+
+        // Before picking the primary deck, expose both sources wherever an eligible layout allows them.
+        public bool AllowsPartnerSource(bool own)
+        {
+            if (alchemist) return false;
+            for (int role = 1; role <= 4; role++)
+            {
+                int player = PlayerSlot(role);
+                if (player < 0) continue;
+                for (int slot = 0; slot < roles.Length; slot++)
+                    if (slot != player && roles[slot] >= 0 && SourceMatches(slot, own)) return true;
+            }
+            return false;
+        }
+
+        // Check the stage-wide own-deck restriction and the individual slot's source.
+        private bool SourceMatches(int slot, bool own)
+        {
+            return own ? sources[slot] != 2 : !onlyOwnDecks && sources[slot] != 1;
+        }
+
+        // Validate partial parties against the chosen role or any eligible role before one is chosen.
+        public bool CanComplete(long role, long userId, IReadOnlyList<CnSoloPartner> selected)
+        {
+            if (role != 0) return Place(role, userId, selected, false) != null;
+            for (int candidate = 1; candidate <= 5; candidate++)
+                if (Place(candidate, userId, selected, false) != null) return true;
+            return false;
+        }
+
+        // Return partners in the server's enabled slot order. A complete entry must fill every slot.
+        internal CnSoloPartner[] Place(long role, long userId, IReadOnlyList<CnSoloPartner> selected, bool complete)
+        {
+            if (alchemist) return AllowsPlayer(role) && selected.Count == 0 ? new CnSoloPartner[0] : null;
+            int player = PlayerSlot(role);
+            if (player < 0) return null;
+            var slots = new List<int>(3);
+            for (int slot = 0; slot < roles.Length; slot++)
+                if (slot != player && roles[slot] >= 0) slots.Add(slot);
+            if (selected.Count > slots.Count || (complete && selected.Count != slots.Count)) return null;
+            var ordered = new CnSoloPartner[slots.Count];
+            return AssignPartner(0, userId, selected, slots, ordered) ? ordered : null;
+        }
+
+        // Try each compatible free slot. At most three partners need assignment.
+        private bool AssignPartner(int index, long userId, IReadOnlyList<CnSoloPartner> selected,
+            List<int> slots, CnSoloPartner[] ordered)
+        {
+            if (index == selected.Count) return true;
+            CnSoloPartner partner = selected[index];
+            for (int target = 0; target < slots.Count; target++)
+            {
+                int slot = slots[target];
+                if (ordered[target] != null || (roles[slot] != 0 && roles[slot] != partner.ArthurType) ||
+                    !SourceMatches(slot, partner.UserId == userId)) continue;
+                ordered[target] = partner;
+                if (AssignPartner(index + 1, userId, selected, slots, ordered)) return true;
+                ordered[target] = null;
+            }
+            return false;
+        }
+    }
+
     public sealed class CnSoloPartyDraft
     {
         private readonly List<CnSoloPartner> selected = new List<CnSoloPartner>();
         public int Count { get { return selected.Count; } }
         public CnSoloPartner this[int index] { get { return selected[index]; } }
+        // A single account may supply different profession or rental decks.
         public void Add(CnSoloPartner partner)
         {
             if (partner == null || partner.UserId < 1 || partner.ArthurType < 1 || partner.ArthurType > 4 || partner.RentalIndex < 0 || partner.RentalIndex > 127)
                 throw new ArgumentException("队友信息无效。");
             if (selected.Count >= 3) throw new InvalidOperationException("最多选择三名队友。");
-            foreach (CnSoloPartner entry in selected)
-                if (entry.UserId == partner.UserId) throw new InvalidOperationException("已经选择该队友。");
+            if (Contains(partner)) throw new InvalidOperationException("已经选择该队友卡组。");
             selected.Add(partner);
         }
+
+        // Match the exact deck identity across reordered candidate lists and fresh inventory reads.
+        private static bool SameDeck(CnSoloPartner a, CnSoloPartner b)
+        {
+            return a.UserId == b.UserId && a.ArthurType == b.ArthurType && a.RentalIndex == b.RentalIndex;
+        }
+
+        public bool Contains(CnSoloPartner partner) { return selected.Exists(entry => SameDeck(entry, partner)); }
+        public bool Remove(CnSoloPartner partner) { return selected.RemoveAll(entry => SameDeck(entry, partner)) != 0; }
         public void RemoveLast() { if (selected.Count > 0) selected.RemoveAt(selected.Count - 1); }
         public void Clear() { selected.Clear(); }
-        public JArray RequestPartners()
+
+        // Remove selected self decks that are no longer present or valid after a fresh CardShow2 read.
+        public void ReconcileOwn(long userId, List<CnDeck> available)
+        {
+            selected.RemoveAll(partner => partner.UserId == userId &&
+                !available.Exists(deck => deck.ArthurType == partner.ArthurType && deck.Index == partner.RentalIndex));
+        }
+
+        // A partial team can be edited as long as all its choices can occupy compatible slots.
+        public bool CanComplete(CnQuest quest, long userId, CnDeck primary)
+        {
+            return (primary == null || !selected.Exists(partner => partner.UserId == userId &&
+                partner.ArthurType == primary.ArthurType && partner.RentalIndex == primary.Index)) &&
+                quest.EntryRules.CanComplete(primary == null ? 0 : primary.ArthurType, userId, selected);
+        }
+
+        // Encode selected identities without changing their index or profession.
+        private static JArray EncodePartners(IEnumerable<CnSoloPartner> ordered)
         {
             var result = new JArray();
-            foreach (CnSoloPartner partner in selected)
+            foreach (CnSoloPartner partner in ordered)
                 result.Add(new JObject { { "userid", partner.UserId }, { "arthur_type", partner.ArthurType }, { "deck_idx", partner.RentalIndex } });
             return result;
         }
-        public string CreateStartRequest(string sessionKey, long bossId, CnDeck deck)
+        public JArray RequestPartners() { return EncodePartners(selected); }
+
+        // Encode only a full, rule-compatible formation. Callers still own live admission and recovery.
+        public string CreateStartRequest(string sessionKey, CnQuest quest, long userId, CnDeck deck)
         {
-            if (deck == null || deck.ArthurType < 1 || deck.ArthurType > 5 || deck.Index < 0 || deck.Index > 127)
+            return Confirm(quest, userId, deck).CreateRequest(sessionKey);
+        }
+
+        // Keep the server slot order stable even if the draft or session changes later.
+        public CnSoloBattleSelection Confirm(CnQuest quest, long userId, CnDeck deck)
+        {
+            if (quest == null || quest.BossId < 1 || userId < 1 || deck == null || deck.ArthurType < 1 || deck.ArthurType > 5 || deck.Index < 0 || deck.Index > 127)
                 throw new ArgumentException("请选择有效的我方卡组。");
-            return CnProtocol.CreateSoloBattleStartRequest(sessionKey, bossId, (int)deck.ArthurType, (int)deck.Index, RequestPartners());
+            CnSoloPartner[] ordered = quest.EntryRules.Place(deck.ArthurType, userId, selected, true);
+            if (ordered == null || !CanComplete(quest, userId, deck)) throw new InvalidOperationException("请按关卡要求补齐编队。");
+            return new CnSoloBattleSelection(userId, quest.BossId, (int)deck.ArthurType, (int)deck.Index, EncodePartners(ordered));
         }
     }
 
@@ -194,14 +461,17 @@ namespace Kairisei.Recovery
     public sealed class CnDeckSaveRecovery
     {
         private readonly long arthurType, index;
+        private static readonly string[] EditedAlongsideMain = { "2", "3", "5", "6", "7", "8", "9", "10" };
         private readonly long[] previous, proposed;
+        private readonly JObject previousWire;
 
         public CnDeckSaveRecovery(CnDeck deck, long[] draft)
         {
-            if (deck == null || deck.Cards == null || draft == null || deck.Cards.Length != draft.Length)
+            if (deck == null || deck.Wire == null || deck.Cards == null || draft == null || deck.Cards.Length != draft.Length)
                 throw new ArgumentException("卡组草稿无效。");
             arthurType = deck.ArthurType; index = deck.Index;
             previous = (long[])deck.Cards.Clone(); proposed = (long[])draft.Clone();
+            previousWire = (JObject)deck.Wire.DeepClone();
         }
 
         private static bool Same(long[] a, long[] b)
@@ -223,7 +493,12 @@ namespace Kairisei.Recovery
                 deckIndex = i;
             }
             if (deckIndex < 0) return CnDeckRecoveryResult.Conflict;
-            long[] current = collection.Decks[deckIndex].Cards;
+            CnDeck currentDeck = collection.Decks[deckIndex];
+            // CardDeckSet also writes these fields. A recalculated rank may legitimately change.
+            if (currentDeck.Wire == null) return CnDeckRecoveryResult.Conflict;
+            foreach (string field in EditedAlongsideMain)
+                if (!JToken.DeepEquals(previousWire[field], currentDeck.Wire[field])) return CnDeckRecoveryResult.Conflict;
+            long[] current = currentDeck.Cards;
             if (Same(current, proposed)) return CnDeckRecoveryResult.Saved;
             if (!Same(current, previous)) return CnDeckRecoveryResult.Conflict;
             foreach (long card in proposed)
@@ -239,6 +514,12 @@ namespace Kairisei.Recovery
         public const string ResourcePlatform = "iOS";
         public const string UnityVersion = "6000.3.26f1";
         private static readonly Regex SessionFormat = new Regex(@"\A[A-Za-z0-9_-]{16,128}\z");
+        internal const string SoloResultRewards = "result_rewards";
+        internal const string SoloFirstClearRewards = "clear_rewards";
+        private static readonly string[] SoloRewardSources = {
+            SoloResultRewards, SoloFirstClearRewards, "fame_rewards", "score_rewards",
+            "challenge_rewards", "clear_rating_rewards"
+        };
 
         public static string NormalizeGuestUuid(string uuid)
         {
@@ -371,8 +652,16 @@ namespace Kairisei.Recovery
 
         public static List<CnQuest> ParseSoloQuests(string content)
         {
+            long? points;
+            return ParseSoloQuests(content, out points);
+        }
+
+        // Field 0 is the live account balance, refreshed by TeamBattleSoloShow.
+        public static List<CnQuest> ParseSoloQuests(string content, out long? battlePoints)
+        {
             JObject payload = ParseEnvelope(content).Payload as JObject;
             if (payload == null) throw new FormatException("关卡响应格式无效。");
+            battlePoints = OptionalNonNegativeInteger(payload, "0");
             var result = new List<CnQuest>();
             string[] keys = { "9", "10", "11", "12" };
             string[] names = { "普通", "活动", "钥匙", "特别活动" };
@@ -385,6 +674,7 @@ namespace Kairisei.Recovery
                     JObject group = token as JObject;
                     if (group == null || !(group["10"] is JArray)) throw new FormatException("关卡组格式无效。");
                     long id = RequiredInteger(group, "0");
+                    long stageType = OptionalNonNegativeInteger(group, "1") ?? 0;
                     string groupName = FieldString(group, "4");
                     foreach (JToken item in (JArray)group["10"])
                     {
@@ -392,7 +682,8 @@ namespace Kairisei.Recovery
                         if (boss == null) throw new FormatException("关卡格式无效。");
                         result.Add(new CnQuest { GroupId = id, GroupName = groupName, BossId = RequiredInteger(boss, "0"),
                             Difficulty = FieldString(boss, "4"), BpCost = RequiredInteger(boss, "5"), State = RequiredInteger(boss, "10"),
-                            Locked = RequiredInteger(boss, "26"), Category = names[category], Wire = (JObject)boss.DeepClone() });
+                            Locked = RequiredInteger(boss, "26"), Category = names[category], EntryRules = new CnSoloEntryRules(stageType, boss),
+                            Wire = (JObject)boss.DeepClone() });
                     }
                 }
             }
@@ -401,6 +692,55 @@ namespace Kairisei.Recovery
 
         public static string CreateSoloBattleStartRequest(string sessionKey, long bossId, int arthurType, int deckIndex, JArray partnerDecks)
         {
+            return CreateSoloBattleStartRequest(sessionKey, bossId, arthurType, deckIndex, partnerDecks, 0, null);
+        }
+
+        internal static string CreateSoloBattleStartRequest(string sessionKey, long bossId, int arthurType, int deckIndex,
+            JArray partnerDecks, long admissionTicket, string preparedDigest)
+        {
+            JObject payload = SoloBattleSelectionPayload(bossId, arthurType, deckIndex, partnerDecks);
+            if (admissionTicket > 0) payload["admission_ticket"] = admissionTicket;
+            if (preparedDigest != null) payload["prepared_sha256"] = preparedDigest;
+            return CreateSessionRequest(sessionKey, payload);
+        }
+
+        // Preserve the recovery request and its resource version. The path scopes it to the account and connection.
+        internal static string SaveSoloBattleSelection(CnSoloBattleSelection selection, string contentId)
+        {
+            JObject payload = SoloBattleSelectionPayload(selection.BossId, selection.ArthurType, selection.DeckIndex, selection.Partners);
+            if (selection.AdmissionTicket > 0) payload["admission_ticket"] = selection.AdmissionTicket;
+            if (contentId != null)
+            {
+                if (!IsSha256(contentId)) throw new FormatException("战斗资源版本无效。");
+                payload["content_id"] = contentId;
+            }
+            return payload.ToString(Formatting.None);
+        }
+
+        // Validate the journal independently of current card inventory, stage rules and session.
+        internal static CnSoloBattleSelection LoadSoloBattleSelection(string text, long userId)
+        {
+            JObject saved;
+            try { saved = JObject.Parse(text, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error }); }
+            catch (JsonException error) { throw new FormatException("本地战斗编队记录格式无效。", error); }
+            JToken content = saved["content_id"];
+            JToken ticket = saved["admission_ticket"];
+            string contentId = content != null && content.Type == JTokenType.String ? (string)content : null;
+            long admissionTicket = ticket == null ? 0 : RequiredInteger(saved, "admission_ticket");
+            if (saved.Count != 4 + (content == null ? 0 : 1) + (ticket == null ? 0 : 1) || userId < 1 ||
+                (content != null && !IsSha256(contentId)) || (ticket != null && (admissionTicket <= 0 || contentId == null)))
+                throw new FormatException("本地战斗编队记录不完整。");
+            long bossId = RequiredInteger(saved, "bossid");
+            int role = UserInt(saved, "deck_arthur_type"), index = UserInt(saved, "deck_arthur_type_idx");
+            var payload = SoloBattleSelectionPayload(bossId, role, index, saved["partner_deck_selects"] as JArray);
+            return new CnSoloBattleSelection(userId, bossId, role, index, (JArray)payload["partner_deck_selects"]) {
+                ContentId = contentId, AdmissionTicket = admissionTicket
+            };
+        }
+
+        // Keep on-disk and transport copies in the same validated order and wire shape.
+        private static JObject SoloBattleSelectionPayload(long bossId, int arthurType, int deckIndex, JArray partnerDecks)
+        {
             if (bossId < 1 || arthurType < 1 || arthurType > 5 || deckIndex < 0 || deckIndex > 127 || partnerDecks == null || partnerDecks.Count > 3)
                 throw new ArgumentException("Invalid solo battle selection");
             var partners = new JArray();
@@ -408,13 +748,13 @@ namespace Kairisei.Recovery
             {
                 JObject partner = item as JObject;
                 if (partner == null || partner.Count != 3 || RequiredInteger(partner, "userid") < 1 ||
-                    RequiredInteger(partner, "arthur_type") < 1 || RequiredInteger(partner, "arthur_type") > 5 ||
+                    RequiredInteger(partner, "arthur_type") < 1 || RequiredInteger(partner, "arthur_type") > 4 ||
                     RequiredInteger(partner, "deck_idx") < 0 || RequiredInteger(partner, "deck_idx") > 127)
                     throw new ArgumentException("Invalid partner deck selection");
                 partners.Add(partner.DeepClone());
             }
-            return CreateSessionRequest(sessionKey, new JObject { { "bossid", bossId }, { "deck_arthur_type", arthurType },
-                { "deck_arthur_type_idx", deckIndex }, { "partner_deck_selects", partners } });
+            return new JObject { { "bossid", bossId }, { "deck_arthur_type", arthurType },
+                { "deck_arthur_type_idx", deckIndex }, { "partner_deck_selects", partners } };
         }
 
         public static List<CnSoloPartner> ParseSoloPartners(string content)
@@ -442,9 +782,261 @@ namespace Kairisei.Recovery
             return result;
         }
 
-        public static CnSoloBattleStart ParseSoloBattleStart(string content)
+        // The account identity comes from the session. This request only carries the exact deck key.
+        public static string CreateSoloPlayerLoadoutRequest(string sessionKey, CnDeck deck)
+        {
+            if (deck == null || deck.ArthurType < 1 || deck.ArthurType > 5 || deck.Index < 0 || deck.Index > 127)
+                throw new ArgumentException("请选择有效的我方卡组。");
+            return CreateSessionRequest(sessionKey, new JObject {
+                { "deck_arthur_type", deck.ArthurType }, { "deck_arthur_type_idx", deck.Index }
+            });
+        }
+
+        // Fail closed when the service returns a different owner, role, deck index or malformed battle slots.
+        public static CnSoloPlayerLoadout ParseSoloPlayerLoadout(string content, long userId, CnDeck selected)
         {
             JObject payload = ParseEnvelope(content).Payload as JObject;
+            if (selected == null) throw new ArgumentNullException("selected");
+            return ReadSoloBattleLoadout(payload == null ? null : payload["player_deck"] as JObject,
+                userId, selected.ArthurType, selected.Index);
+        }
+
+        // Both primary and partner battle projections must match the original account, profession and deck index.
+        private static CnSoloPlayerLoadout ReadSoloBattleLoadout(JObject deck, long userId, long role, long index)
+        {
+            if (deck == null || userId < 1 || RequiredInteger(deck, "userid") != userId ||
+                RequiredInteger(deck, "arthur_type") != role || RequiredInteger(deck, "rental_idx") != index)
+                throw new FormatException("服务器返回的战斗卡组与当前账号或所选卡组不一致。");
+            long hp = UserInt(deck, "hp"), job = UserInt(deck, "job_type");
+            if (hp == 0 || job < 1 || job > 5) throw new FormatException("我方战斗参数无效。");
+            UserInt(deck, "atkp");
+            UserInt(deck, "intp");
+            UserInt(deck, "mndp");
+            RequiredInteger(deck, "leader_card_idx");
+            JArray main = ReadBattleLoadoutSlots(deck, "deck", 10, 10);
+            JArray support = ReadBattleLoadoutSlots(deck, "support_deck", 0, 10);
+            if (UserInt(deck, "support_card_unlock_slot_num") > support.Count) throw new FormatException("我方支援卡槽位无效。");
+            ValidateBattleLoadoutSlots(main, "cardid", true);
+            ValidateBattleLoadoutSlots(support, "cardid", false);
+            ValidateBattleLoadoutSlots(ReadBattleLoadoutSlots(deck, "sphrs", 3, 3), "sphrid", false);
+            ValidateBattleLoadoutSlots(ReadBattleLoadoutSlots(deck, "buddys", 5, 5), "buddyid", false);
+            return new CnSoloPlayerLoadout { UserId = userId, ArthurType = role, Index = index, Health = hp,
+                Wire = (JObject)deck.DeepClone() };
+        }
+
+        // Check the actual CN slot vector lengths before accessing their entries.
+        private static JArray ReadBattleLoadoutSlots(JObject deck, string field, int minimum, int maximum)
+        {
+            var slots = deck[field] as JArray;
+            if (slots == null || slots.Count < minimum || slots.Count > maximum)
+                throw new FormatException("我方战斗卡组槽位无效：" + field);
+            return slots;
+        }
+
+        // A zero ID is valid only in optional equipment slots. Real slots must have an instance level.
+        private static void ValidateBattleLoadoutSlots(JArray slots, string field, bool required)
+        {
+            foreach (JToken token in slots)
+            {
+                var slot = token as JObject;
+                if (slot == null) throw new FormatException("我方战斗卡组槽位格式无效。");
+                int id = UserInt(slot, field), level = UserInt(slot, "lv");
+                if ((id == 0 && (required || level != 0)) || (id != 0 && level == 0))
+                    throw new FormatException("我方战斗卡组的装备编号或等级无效。");
+                if (field != "cardid") continue;
+                UserInt(slot, "love");
+                if (UserInt(slot, "fame") > 100 || !(slot["skill_lv"] is JArray) && (slot["skill_lv"] == null || slot["skill_lv"].Type != JTokenType.Null))
+                    throw new FormatException("我方战斗卡牌的名声或技能等级无效。");
+                var skills = slot["skill_lv"] as JArray;
+                if (skills != null && skills.Count > 6) throw new FormatException("我方战斗卡牌的技能等级超出范围。");
+                if (skills != null)
+                    foreach (JToken skill in skills)
+                        if (skill.Type != JTokenType.Integer || (long)skill < 0 || (long)skill > Int32.MaxValue)
+                            throw new FormatException("我方战斗卡牌的技能等级无效。");
+            }
+        }
+
+        // Decode archived original responses and their enemy wave identities.
+        public static CnSoloBattleStart ParseSoloBattleStart(string content)
+        {
+            return ReadSoloBattleStart(ParseEnvelope(content).Payload as JObject);
+        }
+
+        internal static CnSoloBattleReport LoadSoloBattleReport(JObject payload, long userId)
+        {
+            long boss = RequiredInteger(payload, "bossid"), progress = RequiredInteger(payload, "progress"),
+                clear = RequiredInteger(payload, "is_clear");
+            var logs = payload["input_cmd"] as JArray;
+            var bits = payload["enemy_dead_bit"] as JArray;
+            if (payload.Count != 5 || boss <= 0 || logs == null || bits == null || logs.Count != bits.Count ||
+                logs.Count > 64 || progress < 1 || progress > logs.Count || clear < 0 || clear > 1 ||
+                (clear == 1 && progress != logs.Count))
+                throw new FormatException("本地战斗结算记录格式无效。");
+            for (int i = 0; i < logs.Count; i++)
+            {
+                if (logs[i].Type != JTokenType.String || bits[i].Type != JTokenType.Integer ||
+                    (long)bits[i] < 0 || (long)bits[i] > 127 || (i >= progress && ((string)logs[i] != "" || (long)bits[i] != 0)))
+                    throw new FormatException("本地战斗波次结果格式无效。");
+            }
+            return new CnSoloBattleReport(userId, payload);
+        }
+
+        public static CnSoloBattleReceipt ParseSoloBattleReceipt(string content, CnSoloBattleReport report)
+        {
+            if (report == null) throw new ArgumentNullException("report");
+            JObject payload;
+            try { payload = ParseEnvelope(content).Payload as JObject; }
+            catch (CnProtocolException error)
+            {
+                if (error.Code != -3207) throw;
+                return new CnSoloBattleReceipt(new JObject { { "rejection", error.Message } });
+            }
+            long clear = RequiredInteger(payload, "is_clear");
+            var user = payload["user"] as JObject;
+            if (clear != (report.Cleared ? 1 : 0) || RequiredInteger(user, "userid") != report.UserId)
+                throw new FormatException("结算回执与本次战斗或角色不一致。");
+            var rewards = new JArray();
+            foreach (string key in SoloRewardSources)
+            {
+                JToken entries = payload[key];
+                if (entries == null && !report.Cleared) continue; // The server can acknowledge an already absent defeat.
+                if (!(entries is JArray)) throw new FormatException("结算回执缺少有效的奖励列表。");
+                foreach (JToken entry in entries)
+                {
+                    var row = entry as JObject;
+                    if (key == "fame_rewards" && row != null) row = row["result_reward"] as JObject;
+                    var reward = row == null ? null : row["reward"] as JObject;
+                    rewards.Add(new JObject {
+                        { "type", RequiredInteger(reward, "type") }, { "num", RequiredInteger(reward, "num") },
+                        { "reward_typeid", RequiredInteger(reward, "reward_typeid") }, { "source", key }
+                    });
+                }
+            }
+            return LoadSoloBattleReceipt(new JObject {
+                { "is_clear", clear }, { "bp", RequiredInteger(user, "bp") },
+                { "bp_max", RequiredInteger(user, "bp_max") }, { "rewards", rewards }
+            });
+        }
+
+        internal static CnSoloBattleReceipt LoadSoloBattleReceipt(JObject payload)
+        {
+            JToken rejection = payload["rejection"];
+            if (payload.Count == 1 && rejection != null && rejection.Type == JTokenType.String &&
+                !String.IsNullOrWhiteSpace((string)rejection))
+                return new CnSoloBattleReceipt(payload);
+            long clear = RequiredInteger(payload, "is_clear");
+            var rewards = payload["rewards"] as JArray;
+            if (payload.Count != 4 || clear < 0 || clear > 1 || RequiredInteger(payload, "bp") < 0 ||
+                RequiredInteger(payload, "bp_max") < 0 || rewards == null)
+                throw new FormatException("本地战斗结算回执格式无效。");
+            foreach (JToken entry in rewards)
+            {
+                var reward = entry as JObject;
+                if (RequiredInteger(reward, "type") < 0 || RequiredInteger(reward, "num") < 1 ||
+                    RequiredInteger(reward, "reward_typeid") < 0)
+                    throw new FormatException("结算回执包含无效的奖励。");
+                // Older on-disk receipts have no source field.
+                JToken source = reward["source"];
+                if (source != null && (source.Type != JTokenType.String ||
+                    Array.IndexOf(SoloRewardSources, (string)source) < 0))
+                    throw new FormatException("结算回执包含无效的奖励来源。");
+            }
+            return new CnSoloBattleReceipt(payload);
+        }
+
+        // Both live start and recovery must return the original party and the accepted continue policy.
+        public static CnSoloBattleStart ParseSoloBattleStart(string content, CnSoloBattleSelection selection)
+        {
+            if (selection == null) throw new ArgumentNullException("selection");
+            CnSoloBattleStart opening = ParseSoloBattleStart(content);
+            JObject payload = opening.Wire;
+            var partners = payload["partner_deck"] as JArray;
+            var continueAllowed = payload["continue_allowed"];
+            if (RequiredInteger(payload, "bossid") != selection.BossId || partners == null ||
+                partners.Count != selection.Partners.Count || continueAllowed == null || continueAllowed.Type != JTokenType.Boolean ||
+                (selection.AdmissionTicket > 0 && RequiredInteger(payload, "admission_ticket") != selection.AdmissionTicket) ||
+                opening.Seed < Int32.MinValue || opening.Seed > UInt32.MaxValue)
+                throw new FormatException("战斗开场与原编队不一致。");
+            opening.Player = ReadSoloBattleLoadout(payload["player_deck"] as JObject,
+                selection.UserId, selection.ArthurType, selection.DeckIndex);
+            for (int i = 0; i < partners.Count; i++)
+            {
+                var expected = (JObject)selection.Partners[i];
+                ReadSoloBattleLoadout(partners[i] as JObject, RequiredInteger(expected, "userid"),
+                    RequiredInteger(expected, "arthur_type"), RequiredInteger(expected, "deck_idx"));
+            }
+            opening.ContinueAllowed = (bool)continueAllowed;
+            return opening;
+        }
+
+        public static CnSoloBattlePreparation ParseSoloBattlePreparation(string response, CnSoloBattleSelection selection)
+        {
+            CnSoloBattleStart opening = ParseSoloBattleStart(response, selection);
+            JToken digest = opening.Wire["prepared_sha256"];
+            var cost = opening.Wire["entry_cost"] as JObject;
+            if (digest == null || digest.Type != JTokenType.String || !IsSha256((string)digest) || cost == null)
+                throw new FormatException("服务器未返回有效的入场预检。");
+            int item = UserInt(cost, "item_id"), quantity = UserInt(cost, "item_num");
+            long ticket = RequiredInteger(opening.Wire, "admission_ticket");
+            if (ticket < 1) throw new FormatException("服务器返回的入场凭证无效。");
+            if (quantity > 0 && item == 0) throw new FormatException("服务器返回的入场道具无效。");
+            var confirmed = new CnSoloBattleSelection(selection.UserId, selection.BossId,
+                selection.ArthurType, selection.DeckIndex, selection.Partners) { AdmissionTicket = ticket };
+            return new CnSoloBattlePreparation { Selection = confirmed, Opening = opening, Digest = (string)digest,
+                BattlePointCost = UserInt(cost, "bp"), ItemId = item, ItemCost = quantity };
+        }
+
+        internal static bool IsSoloOpeningNotFound(string response)
+        {
+            return MatchesTransportError(response, 404, "matching solo battle opening is unavailable");
+        }
+
+        internal static bool IsSoloContinueInsufficient(string response)
+        {
+            return MatchesTransportError(response, 400, "insufficient crystals for team battle continue");
+        }
+
+        private static bool MatchesTransportError(string response, int code, string message)
+        {
+            if (String.IsNullOrEmpty(response) || response.Length > 1024) return false;
+            try
+            {
+                var rejection = JObject.Parse(response);
+                return JToken.DeepEquals(rejection["res_code"], new JValue(code)) &&
+                    JToken.DeepEquals(rejection["res_str"], new JValue(message));
+            }
+            catch (JsonException) { return false; }
+        }
+
+        internal static (int Coin, int Free) ReadSoloContinueReceipt(string response)
+        {
+            var payload = ParseEnvelope(response).Payload as JObject;
+            if (payload == null || UserInt(payload, "free_continue_remain") != 0)
+                throw new FormatException("服务器未返回有效的续关回执。");
+            return (UserInt(payload, "coin"), UserInt(payload, "coin_free"));
+        }
+
+        internal static bool IsClosedSoloAdmission(string response, CnSoloBattleSelection selection)
+        {
+            var payload = ParseEnvelope(response).Payload as JObject;
+            if (payload == null) throw new FormatException("服务器返回的入场答复无效。");
+            JToken closed = payload["admission_closed"];
+            if (closed == null) return false;
+            if (!JToken.DeepEquals(closed, new JValue(true)) || selection.AdmissionTicket < 1 ||
+                RequiredInteger(payload, "admission_ticket") != selection.AdmissionTicket ||
+                RequiredInteger(payload, "bossid") != selection.BossId)
+                throw new FormatException("退出入场答复与待恢复的战斗不一致。");
+            return true;
+        }
+
+        private static bool IsSha256(string value)
+        {
+            return value != null && Regex.IsMatch(value, @"\A[0-9a-f]{64}\z");
+        }
+
+        // Validate common fields shared by archived and current opening responses.
+        private static CnSoloBattleStart ReadSoloBattleStart(JObject payload)
+        {
             JArray battles = payload == null ? null : payload["battles"] as JArray;
             if (battles == null || battles.Count == 0) throw new FormatException("Battle segments are missing");
             foreach (JToken item in battles)
@@ -571,14 +1163,24 @@ namespace Kairisei.Recovery
             return selected;
         }
 
-        public static string CreateDeckSetRequest(string sessionKey, CnDeck deck, long[] cards)
+        // Validate known ownership and identical card definitions before building the write.
+        // Different definitions in the same family and equipment limits are validated by the service.
+        public static string CreateDeckSetRequest(string sessionKey, CnDeck deck, long[] cards, IDictionary<long, CnCard> owned = null)
         {
             if (deck == null || deck.Wire == null || cards == null || cards.Length != deck.Cards.Length)
                 throw new ArgumentException("卡组草稿无效。");
-            var selectedCards = new HashSet<long>();
+            var instances = new HashSet<long>();
+            var definitions = new HashSet<long>();
             foreach (long card in cards)
-                if (card != 0 && !selectedCards.Add(card))
-                    throw new ArgumentException("同一张卡牌不能重复放入主卡组，请调整后再保存。");
+            {
+                if (card == 0) continue;
+                if (card < 0) throw new ArgumentException("主卡组中有无效的卡牌。");
+                if (!instances.Add(card)) throw new ArgumentException("同一张卡牌不能重复放入主卡组，请调整后再保存。");
+                if (owned == null) continue;
+                CnCard ownedCard;
+                if (!owned.TryGetValue(card, out ownedCard)) throw new ArgumentException("主卡组中有未持有的卡牌。");
+                if (!definitions.Add(ownedCard.CardId)) throw new ArgumentException("同种卡牌不能重复放入主卡组，请调整后再保存。");
+            }
             JObject wire = deck.Wire;
             JObject draft = new JObject {
                 { "arthur_type", RequiredInteger(wire, "0") }, { "idx", RequiredInteger(wire, "1") },

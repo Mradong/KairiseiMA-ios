@@ -92,6 +92,9 @@ func (j *inputJournal) begin(view battlecore.StateView, operation, member, enemy
 		j.append(view, 29)
 	case 9:
 		j.append(view, 30)
+	case 10:
+		// CPU_CARD_PLAY records the member before the engine consumes its RNG.
+		j.append(view, 3, member)
 	case 11:
 		j.append(view, 11, member)
 	case 12:

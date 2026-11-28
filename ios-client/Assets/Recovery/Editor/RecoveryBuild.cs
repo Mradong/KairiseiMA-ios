@@ -12,11 +12,13 @@ namespace Kairisei.Recovery.Editor
     public static class RecoveryBuild
     {
         private const string ScenePath = "Assets/Recovery/Scenes/Title.unity";
+        private const string CandidateContentId = "3a8dd5dbb2c7ba6524592aab4ef498c5b0dce98e09f67d4298371cf521720bcc";
 
         [Serializable]
         private sealed class BuildStage
         {
-            public string stage = "ios-login-home";
+            public string stage = "ios-server-resource-bootstrap";
+            public string resourceDelivery = "server-only";
             public bool gameplayReady = false;
             public bool nativeBattleValidation = true;
             public string unityVersion;
@@ -24,6 +26,7 @@ namespace Kairisei.Recovery.Editor
             public string deviceModel = "iPhone 13";
             public string deviceOS = "17.4.1";
             public string generatedAt;
+            public string expectedContentId;
         }
 
         [InitializeOnLoadMethod]
@@ -54,16 +57,29 @@ namespace Kairisei.Recovery.Editor
         [MenuItem("Recovery/Build iOS Connection Test")]
         public static void BuildIOS()
         {
+            BuildPlayer(true);
+        }
+
+        public static void BuildIOSPlayerOnly()
+        {
+            BuildPlayer(false);
+        }
+
+        private static void BuildPlayer(bool buildResourceFixture)
+        {
             if (Application.unityVersion != CnProtocol.UnityVersion)
                 throw new InvalidOperationException("Use Unity " + CnProtocol.UnityVersion + "; resource profiles are version-specific.");
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.iOS, BuildTarget.iOS))
                 throw new InvalidOperationException("Unity iOS Build Support is not installed.");
-            RecoveryContentBuild.BuildIOS();
+            // Reject legacy bundle staging before exporting the actual player.
+            if (Directory.Exists("Assets/StreamingAssets/RecoveryContent") ||
+                Directory.GetFiles("Assets", "IosContentManifest.*", SearchOption.AllDirectories).Length != 0)
+                throw new InvalidOperationException("Legacy embedded iOS content exists under Assets. Use a clean project checkout.");
             CreateScene();
             PlayerSettings.companyName = "KairiseiRecovery";
             PlayerSettings.productName = "Kairisei Recovery";
-            PlayerSettings.bundleVersion = "0.0.11";
-            PlayerSettings.iOS.buildNumber = "11";
+            PlayerSettings.bundleVersion = "0.0.14";
+            PlayerSettings.iOS.buildNumber = "1401";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "local.kairisei.recovery");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetArchitecture(NamedBuildTarget.iOS, 1); // ARM64
@@ -76,14 +92,30 @@ namespace Kairisei.Recovery.Editor
             PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
             string output = Path.GetFullPath("Builds/iOS");
             string[] arguments = Environment.GetCommandLineArgs();
-            for (int i = 0; i + 1 < arguments.Length; i++) if (arguments[i] == "-recoveryOutput") output = Path.GetFullPath(arguments[i + 1]);
+            string serverContent = Path.GetFullPath("Builds/ServerContent");
+            for (int i = 0; i + 1 < arguments.Length; i++)
+            {
+                if (arguments[i] == "-recoveryOutput") output = Path.GetFullPath(arguments[i + 1]);
+                if (arguments[i] == "-recoveryResourceOutput") serverContent = Path.GetFullPath(arguments[i + 1]);
+            }
+            string separator = Path.DirectorySeparatorChar.ToString();
+            string playerRoot = output.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + separator;
+            string deliveryRoot = serverContent.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + separator;
+            if (buildResourceFixture)
+            {
+                if (deliveryRoot.StartsWith(playerRoot, StringComparison.OrdinalIgnoreCase) ||
+                    playerRoot.StartsWith(deliveryRoot, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Use separate directories for the Xcode export and server resources.");
+                RecoveryContentBuild.BuildIOS(serverContent);
+            }
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 scenes = new[] { ScenePath }, locationPathName = output, target = BuildTarget.iOS, options = BuildOptions.None
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException("iOS build failed: " + report.summary.result);
             File.WriteAllText(Path.Combine(output, "recovery-build.json"), JsonUtility.ToJson(new BuildStage {
-                unityVersion = Application.unityVersion, generatedAt = DateTime.UtcNow.ToString("o")
+                unityVersion = Application.unityVersion, generatedAt = DateTime.UtcNow.ToString("o"),
+                expectedContentId = buildResourceFixture ? null : CandidateContentId
             }, true));
             Debug.Log("Recovery connection test exported to: " + output);
         }

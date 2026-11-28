@@ -7,7 +7,15 @@ namespace Kairisei.Recovery
     public sealed class CnTransportException : Exception
     {
         public long HttpStatus { get; private set; }
-        public CnTransportException(long status, string message) : base(message) { HttpStatus = status; }
+        internal bool SoloOpeningNotFound { get; private set; }
+        internal bool SoloContinueInsufficientCrystals { get; private set; }
+        public CnTransportException(long status, string message, bool soloOpeningNotFound = false,
+            bool soloContinueInsufficientCrystals = false) : base(message)
+        {
+            HttpStatus = status;
+            SoloOpeningNotFound = soloOpeningNotFound;
+            SoloContinueInsufficientCrystals = soloContinueInsufficientCrystals;
+        }
     }
 
     // The UI and transport use this same state. No retry can directly repeat UserCreate.
@@ -79,14 +87,31 @@ namespace Kairisei.Recovery
 
         public void BeginHome(bool hasPendingBattle)
         {
-            if (Step != CnEntryStep.HomePermission && Step != CnEntryStep.HomeReady && Step != CnEntryStep.PendingBattle)
-                throw new InvalidOperationException("请先确认角色状态。");
             if (hasPendingBattle)
             {
-                Step = CnEntryStep.PendingBattle;
+                BeginBattleRecovery();
                 throw new InvalidOperationException("存在未提交的战斗记录。请先恢复或完成结算，再进入主页。");
             }
+            RequireHomePermission();
             HomeMayHaveCommitted = true; Step = CnEntryStep.Home;
+        }
+
+        public void BeginBattleRecovery()
+        {
+            RequireHomePermission();
+            Step = CnEntryStep.PendingBattle;
+        }
+
+        internal void ReturnFromClosedBattleAdmission()
+        {
+            Require(CnEntryStep.PendingBattle);
+            Step = Home == null ? CnEntryStep.HomePermission : CnEntryStep.HomeReady;
+        }
+
+        private void RequireHomePermission()
+        {
+            if (Step != CnEntryStep.HomePermission && Step != CnEntryStep.HomeReady && Step != CnEntryStep.PendingBattle)
+                throw new InvalidOperationException("请先确认角色状态。");
         }
 
         public void ReceiveHome(string response)

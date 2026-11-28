@@ -44,6 +44,8 @@ type libraryBattle struct {
 	catalogID  uint64
 	mode       int
 	enemyType  int
+	soloWaves  []soloWave
+	waveIndex  int
 	pending    []byte
 	faulted    bool
 	lastError  []byte
@@ -412,7 +414,7 @@ func battlecore_step(handle C.ulonglong, operation C.int, input *C.uchar, count 
 		// engine, without faulting an otherwise usable battle context.
 		return statusInvalid
 	}
-	if operation == 10 && battle.registered {
+	if operation == 10 && battle.registered && len(battle.soloWaves) == 0 {
 		return statusInvalid
 	}
 	if operation == 4 {
