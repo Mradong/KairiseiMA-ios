@@ -17,7 +17,12 @@ namespace Kairisei.Recovery
         private JObject motionData;
         private RecoveryContentLoader content;
         private RecoveryBootstrap owner;
+        private const float DesignHeight = 640f;
+        private const float MinimumDesignWidth = 1140f;
         private Camera sceneCamera;
+        private Rect sceneViewport;
+        private readonly List<(Transform Item, float WidthFactor)> sceneAnchors = new List<(Transform, float)>();
+        private readonly List<(Transform Item, float WidthFactor)> dialogAnchors = new List<(Transform, float)>();
         private Shader spriteShader;
         private Font originalFont;
         private GameObject sceneRoot;
@@ -60,6 +65,7 @@ namespace Kairisei.Recovery
         private const int HomeBannerMaxBytes = 2 * 1024 * 1024;
         private readonly List<byte[]> homeBannerImages = new List<byte[]>();
         private CnHomeState bannerHome;
+        private CnHomeState objectiveHome;
         private Widget homeBanner;
         private GameObject homeBannerItem;
         private Texture2D homeBannerTexture;
@@ -71,6 +77,7 @@ namespace Kairisei.Recovery
         private UnityWebRequest homeBannerRequest;
         private GameObject dialogRoot;
         private string currentDialog;
+        private readonly List<(Transform Item, float AuthoredWidth)> dialogBackdrops = new List<(Transform, float)>();
         private int firstDialogWidget, firstDialogMesh, firstDialogMaterial;
         private Action dialogAction, dialogCancelAction;
         private string dialogTitle;
@@ -185,9 +192,79 @@ namespace Kairisei.Recovery
                 sceneCamera.cullingMask = 1 << 29;
                 Font.textureRebuilt += RebuildFont;
             }
+            RefreshSceneViewport();
             currentScene = null;
             Show("Title");
             Initialized = true;
+        }
+
+        // Keep the full authored layout inside the usable screen. Narrow screens gain top and bottom margins.
+        internal static Rect FitLandscapeViewport(Rect screen, Rect safeArea)
+        {
+            Rect viewport = Rect.MinMaxRect(Mathf.Max(screen.xMin, safeArea.xMin), Mathf.Max(screen.yMin, safeArea.yMin),
+                Mathf.Min(screen.xMax, safeArea.xMax), Mathf.Min(screen.yMax, safeArea.yMax));
+            if (viewport.width <= 0 || viewport.height <= 0) viewport = screen;
+            float height = Mathf.Min(viewport.height, viewport.width * DesignHeight / MinimumDesignWidth);
+            return new Rect(viewport.xMin, viewport.center.y - height / 2f, viewport.width, height);
+        }
+
+        // Unity reports the safe area from the bottom-left, matching camera and touch coordinates.
+        internal static Rect LandscapeViewport()
+        {
+            return FitLandscapeViewport(new Rect(0, 0, Screen.width, Screen.height), Screen.safeArea);
+        }
+
+        // Keep world and UI cameras on the same pixels so their rendering and hit tests agree.
+        private void SetCameraViewport(Camera camera)
+        {
+            if (camera == null) return;
+            camera.pixelRect = sceneViewport;
+            camera.aspect = sceneViewport.width / sceneViewport.height;
+        }
+
+        // Reposition the authored anchors and release gestures opened against the previous viewport.
+        private void RefreshSceneViewport()
+        {
+            Rect viewport = LandscapeViewport();
+            if (viewport == sceneViewport || viewport.height <= 0) return;
+            float previousAspect = sceneCamera.aspect;
+            sceneViewport = viewport;
+            SetCameraViewport(sceneCamera);
+            SetCameraViewport(worldCamera);
+            SetCameraViewport(battleWorldCamera);
+            float widthChange = DesignHeight * (sceneCamera.aspect - previousAspect);
+            MoveHorizontalAnchors(sceneAnchors, widthChange);
+            MoveHorizontalAnchors(dialogAnchors, widthChange);
+            FitDialogBackdrops();
+            archiveEnlargedPointer = null;
+            archiveEnlargedPinchStart = 0;
+            FitArchiveEnlarged();
+            foreach (Widget widget in widgets)
+                if ((bool?)widget.Data["workPreviewCover"] == true) FitArchivePreviewBackground(widget);
+            draggingMenu = false;
+            workFinger = null;
+            archivePickerFinger = null;
+            materialPointer = null;
+            homeBannerTouch = null;
+        }
+
+        // Keep the authored modal backdrop over the fitted safe viewport after each aspect change.
+        private void FitDialogBackdrops()
+        {
+            float width = DesignHeight * sceneCamera.aspect;
+            foreach (var backdrop in dialogBackdrops)
+            {
+                Vector3 scale = backdrop.Item.localScale;
+                scale.x = Mathf.Max(backdrop.AuthoredWidth, width);
+                backdrop.Item.localScale = scale;
+            }
+        }
+
+        // Apply only the width-dependent part of the original anchor, preserving its current offset.
+        private static void MoveHorizontalAnchors(List<(Transform Item, float WidthFactor)> anchors, float widthChange)
+        {
+            foreach (var anchor in anchors)
+                anchor.Item.localPosition += Vector3.right * (anchor.WidthFactor * widthChange);
         }
 
         public void RefreshContent()
@@ -244,6 +321,7 @@ namespace Kairisei.Recovery
         {
             if (name != SoloBattleScene) ClearSoloBattleWorld();
             ClearHomeBanners();
+            objectiveHome = null;
             homeBanner = null;
             homeBannerItem = null;
             if (sceneRoot != null) { sceneRoot.SetActive(false); Destroy(sceneRoot); }
@@ -253,6 +331,7 @@ namespace Kairisei.Recovery
             ReleaseObjects(ownedMeshes, 0);
             ReleaseObjects(ownedMaterials, 0);
             sceneMotions.Clear();
+            sceneAnchors.Clear();
             menuMotions.Clear();
             homeMenuPanels.Clear();
             menuSubgroups.Clear();
@@ -317,11 +396,20 @@ namespace Kairisei.Recovery
             dialogRoot.SetActive(false);
             Destroy(dialogRoot);
             dialogRoot = null;
+            if (currentDialog == ArchiveCardDetail) ReleaseArchiveCardDetail();
             currentDialog = null;
+            capacityClosing = false;
+            capacityClosed = null;
+            archiveAfterClose = null;
+            archivePickerFinger = null;
+            confirmCardExpansion = null;
             dialogMotions.Clear();
+            dialogAnchors.Clear();
+            dialogBackdrops.Clear();
             widgets.RemoveRange(firstDialogWidget, widgets.Count - firstDialogWidget);
             ReleaseObjects(ownedMeshes, firstDialogMesh);
             ReleaseObjects(ownedMaterials, firstDialogMaterial);
+            ReleaseArchiveMaterial();
         }
 
         private void Build(JObject definition, Transform parent)
@@ -381,18 +469,25 @@ namespace Kairisei.Recovery
                 if (node["anchor"] is JObject)
                 {
                     int side = (int)node["anchor"]["side"];
-                    float height = 640;
                     JArray pixels = (JArray)node["anchor"]["pixels"], relative = (JArray)node["anchor"]["relative"];
                     Vector3 position = item.transform.localPosition;
                     int[] horizontal={-1,-1,-1,0,1,1,1,0,0},vertical={-1,0,1,1,1,0,-1,-1,0};
-                    position.x = horizontal[side] * height * sceneCamera.aspect / 2 + (float)pixels[0] + (float)relative[0] * height * sceneCamera.aspect;
-                    position.y = vertical[side] * height / 2 + (float)pixels[1] + (float)relative[1] * height;
+                    float widthFactor = horizontal[side] / 2f + (float)relative[0];
+                    position.x = (float)pixels[0] + widthFactor * DesignHeight * sceneCamera.aspect;
+                    position.y = vertical[side] * DesignHeight / 2 + (float)pixels[1] + (float)relative[1] * DesignHeight;
                     item.transform.localPosition = position;
+                    if (widthFactor != 0) (isDialog ? dialogAnchors : sceneAnchors).Add((item.transform, widthFactor));
                 }
                 foreach (JObject data in (JArray)node["widgets"])
                 {
                     if (!(bool)data["enabled"]) continue;
                     var widget = new Widget { Object = item, Node = node, Data = data, Depth = (int)data["depth"] + (isDialog ? 1000 : 0),SourceColor=ColorValue(data["color"]) };
+                    // Some original slots have a collider and no visible background when occupied.
+                    if ((string)data["kind"] == "UIHitArea")
+                    {
+                        widgets.Add(widget);
+                        continue;
+                    }
                     if ((string)data["kind"] == "UILabel") BuildLabel(widget);
                     else
                     {
@@ -410,8 +505,18 @@ namespace Kairisei.Recovery
                             item.transform.localScale = scale;
                             BuildImage(widget, new JObject { { "uv", new JArray(0, 0, 1, 1) } }, image);
                         }
+                        else if ((bool?)data["archiveEnlargedTexture"] == true)
+                            BuildImage(widget, new JObject { { "uv", new JArray(0, 0, 1, 1) } }, texture: null);
+                        else if (data["workPreviewTexture"] is JArray preview)
+                        {
+                            Texture2D image = LoadBattlePortrait(preview);
+                            if (image == null) continue;
+                            if ((bool?)data["workPreviewCover"] == true) FitArchivePreviewBackground(widget);
+                            BuildImage(widget, new JObject { { "uv", new JArray(0, 0, 1, 1) } }, image);
+                        }
                         else if (source != null)
-                            BuildImage(widget, source, IsWorkScene(scene) && (bool?)source["sceneBundle"] != true ? WorkBundleName : BundleName);
+                            BuildImage(widget, source, (bool?)data["workCardIcon"] == true ||
+                                (IsWorkScene(scene) && (bool?)source["sceneBundle"] != true) ? WorkBundleName : BundleName);
                         else if (scene == "Menu" && (string)data["kind"] == "UITexture" &&
                             item.name.TrimEnd('\r') == "Dmy_Banner" && item.transform.parent.name == "Menu_Banner")
                         {
@@ -430,16 +535,17 @@ namespace Kairisei.Recovery
                 if (homeBanner != null) homeBanner.Object.transform.parent.Find("Label")?.gameObject.SetActive(false);
                 ConfigureMenuClip(definition, localObjects);
                 ConfigureMenuSubgroups(definition, localObjects);
+                BindCentralSquareAvailability();
                 FitMenuBar();
             }
             if (isDialog)
+            {
                 foreach (GameObject item in localObjects.Values)
-                    if (item.name == "Black" && (item.transform.parent.name == "Anm_Fade" || scene == SoloContinueWindow))
-                    {
-                        Vector3 scale = item.transform.localScale;
-                        scale.x = Mathf.Max(scale.x, 640 * sceneCamera.aspect);
-                        item.transform.localScale = scale;
-                    }
+                    if (item.name == "Black" && (item.transform.parent.name == "Anm_Fade" || scene == SoloContinueWindow ||
+                        scene == ArchiveCardDetail && item.transform.parent.name == "CardInfo_Filter"))
+                        dialogBackdrops.Add((item.transform, item.transform.localScale.x));
+                FitDialogBackdrops();
+            }
             if (scene == "IntroSlPl") SelectRole(0);
             if (scene == "Title")
             {
@@ -475,7 +581,8 @@ namespace Kairisei.Recovery
 
         private Action<float> BindOpacity(Transform target)
         {
-            var affected = widgets.FindAll(widget => widget.Object.transform == target || widget.Object.transform.IsChildOf(target));
+            var affected = widgets.FindAll(widget => widget.Renderer != null &&
+                (widget.Object.transform == target || widget.Object.transform.IsChildOf(target)));
             return alpha =>
             {
                 foreach (Widget widget in affected)
@@ -515,12 +622,6 @@ namespace Kairisei.Recovery
                         foreach (Transform panel in item.transform)
                             if (panel.name.StartsWith("Menu_", StringComparison.Ordinal))
                                 panel.gameObject.SetActive(false);
-                        break;
-                    case "Menu_HomeBtnL":
-                    case "Menu_MainQuestBtn":
-                        // The authored badges and quest callout are populated
-                        // from data that this home page does not bind yet.
-                        item.SetActive(false);
                         break;
                     case "MainBtns":
                         JArray range = (JArray)node["panel"]["range"];
@@ -567,8 +668,6 @@ namespace Kairisei.Recovery
                 {
                     string id = (string)groups[i];
                     GameObject item = page[id];
-                    // The home badges still require their server data binding.
-                    if (item.name == "Menu_HomeBtnL") continue;
                     tab.Panels.Add(new MenuPanel { Object = item, EnterClip = clips[id] });
                 }
                 menuSubgroups.Add(ownerId, tab);
@@ -594,8 +693,7 @@ namespace Kairisei.Recovery
             float aspect = sceneCamera.aspect;
             if (menuBarDesign.Count == 0 || Mathf.Approximately(aspect, menuBarAspect)) return;
             menuBarAspect = aspect;
-            const float authoredWidth = 1140;
-            float extra = Mathf.Max(-400, 640f * aspect - authoredWidth);
+            float extra = Mathf.Max(-400, DesignHeight * aspect - MinimumDesignWidth);
             foreach (var entry in menuBarDesign)
             {
                 Transform part = entry.Key;
@@ -762,7 +860,7 @@ namespace Kairisei.Recovery
 
         private bool HandleHomeBannerTouch(int finger, TouchPhase phase, Vector2 position)
         {
-            if (phase == TouchPhase.Began && HomeBannerContains(sceneCamera.ScreenPointToRay(position)))
+            if (phase == TouchPhase.Began && sceneViewport.Contains(position) && HomeBannerContains(sceneCamera.ScreenPointToRay(position)))
             {
                 homeBannerTouch = finger;
                 homeBannerTouchStart = position;
@@ -771,7 +869,7 @@ namespace Kairisei.Recovery
             if (phase == TouchPhase.Ended || phase == TouchPhase.Canceled)
             {
                 homeBannerTouch = null;
-                Vector2 offset = (position - homeBannerTouchStart) * (640f / sceneCamera.pixelHeight);
+                Vector2 offset = (position - homeBannerTouchStart) * (DesignHeight / sceneViewport.height);
                 if (phase == TouchPhase.Ended && Mathf.Abs(offset.x) >= 24 && Mathf.Abs(offset.x) > Mathf.Abs(offset.y))
                     AdvanceHomeBanner(offset.x < 0 ? 1 : -1);
             }
@@ -875,6 +973,7 @@ namespace Kairisei.Recovery
         private void BindAction(Widget widget, JObject definition)
         {
             string scene = (string)definition["name"];
+            if (BindCapacityAction(widget, scene) || BindPastQuestTab(widget) || BindArchiveMaterial(widget) || BindArchiveSearch(widget) || BindArchiveCardDetail(widget)) return;
             JObject node = widget.Node;
             if ((string)node["deckAction"] is string deckAction) { widget.Click = deckActions[deckAction]; return; }
             if ((bool?)node["workBack"] == true) { widget.Click = workBack; return; }
@@ -906,8 +1005,10 @@ namespace Kairisei.Recovery
                     if (scene == "Menu" && method == "OnLeftButton") widget.Click = () => ScrollMenu(648);
                     if (scene == "Menu" && method == "OnRightButton") widget.Click = () => ScrollMenu(-648);
                     if (scene == "Menu" && method == "onClick_Menu") widget.Click = ToggleHomeMenu;
-                    if (scene == "Menu" && method == "onClickQuestEvent") widget.Click = owner.OpenOriginalQuests;
-                    if (scene == "Menu" && method == "onClickDeck") widget.Click = owner.OpenOriginalDeck;
+                    if (scene == "Menu" && method == "onClickQuestMain") widget.Click = owner.OpenOriginalMainQuest;
+                    if (scene == "Menu" && method == "onClickQuestEvent") widget.Click = () => OpenHomeFeature(CnHomeFeature.EventQuest, owner.OpenOriginalQuests);
+                    if (scene == "Menu" && method == "onClickPastBoss") widget.Click = owner.OpenOriginalPastQuests;
+                    if (scene == "Menu" && method == "onClickDeck") widget.Click = () => OpenHomeFeature(CnHomeFeature.CardDeck, owner.OpenOriginalDeck);
                     if (scene == "Menu" && method == "onClickMain" && menuSubgroups.TryGetValue((string)node["id"], out var tab))
                         widget.Click = () => SelectHomeMenu(tab);
                     if(method=="OnClick"&&(string)script["type"]=="UIButtonMessage"&&widget.Object.name=="Back")widget.Click=delegate{SelectRole(0);};
@@ -934,6 +1035,7 @@ namespace Kairisei.Recovery
         private void Update()
         {
             if (!Initialized) return;
+            RefreshSceneViewport();
             if (nameKeyboard != null && nameKeyboard.status == TouchScreenKeyboard.Status.Done)
             {
                 owner.SetOriginalCharacterName(nameKeyboard.text); nameKeyboard = null;
@@ -944,6 +1046,22 @@ namespace Kairisei.Recovery
                 currentScene != SoloBattleScene && currentScene != SoloResultScene) Show("Title");
             UpdateMotions(sceneMotions);
             UpdateMotions(dialogMotions);
+            FinishArchiveEnlargedClose();
+            UpdateArchiveMaterialClip();
+            if (capacityClosing && dialogMotions.Count == 0)
+            {
+                Action afterClose = capacityClosed;
+                CloseDialog();
+                afterClose?.Invoke();
+            }
+            if (archiveAfterClose != null && dialogMotions.Count == 0)
+            {
+                Action afterClose = archiveAfterClose;
+                CloseDialog();
+                afterClose();
+            }
+            if ((currentDialog == CapacityDialog || currentDialog == CapacityPurchaseDialog) && Input.GetKeyDown(KeyCode.Escape))
+                CloseCapacityDialog();
             if (currentScene == "Home")
             {
                 UpdateHomeMenu();
@@ -954,6 +1072,8 @@ namespace Kairisei.Recovery
                 displayedBonus = true;
                 ShowConfirmation("登录奖励", owner.OriginalBonusNotice, "确定", owner.AcknowledgeOriginalBonus);
             }
+            if (currentScene == "Home" && sceneMotions.Count == 0 && dialogRoot == null && !owner.OriginalBusy)
+                UpdateHomeObjective();
             if (currentScene == "Title")
             {
                 FitTitleArtwork();
@@ -989,7 +1109,7 @@ namespace Kairisei.Recovery
                 }
                 if(!dialogWidget && currentScene=="Home"&&owner.OriginalHome!=null)BindHomeLabel(widget);
             }
-            if (owner.OriginalBusy) return;
+            if (owner.OriginalBusy || HandleArchiveEnlargedInput()) return;
             bool pressed = Input.GetMouseButtonDown(0);
             Vector2 screen = Input.mousePosition;
             if (Input.touchCount > 0)
@@ -997,9 +1117,11 @@ namespace Kairisei.Recovery
                 Touch touch = Input.GetTouch(0);
                 pressed = touch.phase == TouchPhase.Began;
                 screen = touch.position;
+                if (HandleArchiveMaterialPointer(touch.fingerId, touch.phase, screen)) return;
+                if (HandleArchivePickerTouch(touch)) return;
                 if (HandleWorkTouch(touch.fingerId, touch.phase, screen)) return;
                 if (HandleHomeBannerTouch(touch.fingerId, touch.phase, screen)) return;
-                if (pressed && menuOpen && menuClipPanel != null && dialogRoot == null)
+                if (pressed && sceneViewport.Contains(screen) && menuOpen && menuClipPanel != null && dialogRoot == null)
                 {
                     draggingMenu = MenuContains(sceneCamera.ScreenPointToRay(screen));
                     menuTouchId = touch.fingerId;
@@ -1010,10 +1132,11 @@ namespace Kairisei.Recovery
                 {
                     if (touch.phase == TouchPhase.Moved)
                     {
-                        float offset = touch.position.x - menuTouchStart.x;
+                        float pixelsToDesign = DesignHeight / sceneViewport.height;
+                        float offset = (touch.position.x - menuTouchStart.x) * pixelsToDesign;
                         if (menuDragged || Mathf.Abs(offset) >= 12)
                         {
-                            ScrollMenu((menuDragged ? touch.deltaPosition.x : offset) * 640 / sceneCamera.pixelHeight);
+                            ScrollMenu(menuDragged ? touch.deltaPosition.x * pixelsToDesign : offset);
                             menuDragged = true;
                         }
                     }
@@ -1023,13 +1146,30 @@ namespace Kairisei.Recovery
                     return;
                 }
             }
-            if (dialogRoot == null && currentScene == workPage && Input.mouseScrollDelta.y != 0 && WorkRowAt(sceneCamera.ScreenPointToRay(screen)))
+            if (materialPanel != null && Input.touchCount == 0)
+            {
+                ScrollArchiveMaterial(screen, Input.mouseScrollDelta.y);
+                if (pressed && HandleArchiveMaterialPointer(-1, TouchPhase.Began, screen)) return;
+                if (Input.GetMouseButtonUp(0) && HandleArchiveMaterialPointer(-1, TouchPhase.Ended, screen)) return;
+                if (Input.GetMouseButton(0) && HandleArchiveMaterialPointer(-1, TouchPhase.Moved, screen)) return;
+            }
+            if (Input.touchCount == 0 && (workFinger == -1 || (pressed && dialogRoot == null && ArchiveRewardAt(screen) != 0)))
+            {
+                TouchPhase phase = pressed ? TouchPhase.Began : Input.GetMouseButtonUp(0) ? TouchPhase.Ended :
+                    Input.GetMouseButton(0) ? TouchPhase.Stationary : TouchPhase.Canceled;
+                if (HandleWorkTouch(-1, phase, screen)) return;
+            }
+            if (currentDialog == ArchivePicker && Input.mouseScrollDelta.y != 0 && ArchivePickerContains(screen))
+                SetArchivePickerIndex(archivePickerIndex + (Input.mouseScrollDelta.y > 0 ? -1 : 1));
+            if (sceneViewport.Contains(screen) && dialogRoot == null && currentScene == workPage &&
+                Input.mouseScrollDelta.y != 0 && WorkRowAt(sceneCamera.ScreenPointToRay(screen)))
                 ScrollWork(Input.mouseScrollDelta.y > 0 ? -1 : 1);
             if (pressed) HandlePress(sceneCamera.ScreenPointToRay(screen), screen);
         }
 
         private void HandlePress(Ray ray, Vector2 screen)
         {
+            if (!sceneViewport.Contains(screen)) return;
             Widget hit = null;
             for (int i = dialogRoot == null ? 0 : firstDialogWidget; i < widgets.Count; i++)
             {
@@ -1039,6 +1179,7 @@ namespace Kairisei.Recovery
                 if (hit == null || widget.Depth > hit.Depth) hit = widget;
             }
             if (hit != null) { hit.Click(); return; }
+            if (currentDialog == CapacityDialog) HandleCapacityBackdrop(ray);
             if (dialogRoot != null) return;
             if (currentScene == "Title" && IsTitlePress(ray))
             {
@@ -1144,6 +1285,7 @@ namespace Kairisei.Recovery
         public void NotifyHomeUpdated()
         {
             displayedBonus = false;
+            if (currentScene == "Home") BindCentralSquareAvailability();
             if (currentScene == SoloBattleScene || currentScene == SoloResultScene)
             {
                 soloBattle = null;
@@ -1200,6 +1342,7 @@ namespace Kairisei.Recovery
             worldCamera.backgroundColor = Color.black;
             worldCamera.cullingMask = 1 << 28;
             worldCamera.depth = 1;
+            SetCameraViewport(worldCamera);
             worldCamera.fieldOfView = 45f * (4f / 3f) / worldCamera.aspect;
             HomeObject(definition, "Anm_Live2D").transform.SetParent(worldRoot.transform, false);
             GameObject canvas = HomeObject(definition, "Live2D_Canvas_1024");
@@ -1214,6 +1357,69 @@ namespace Kairisei.Recovery
                 if ((string)node["name"] == name) return objects["Home:" + (string)node["id"]];
             throw new InvalidOperationException("缺少主页场景对象：" + name);
         }
+        // Bind the published objective to the authored navigator window once the Home entry and reward dialog are settled.
+        private void UpdateHomeObjective()
+        {
+            CnHomeState home = owner.OriginalHome;
+            if (home == objectiveHome) return;
+            CnHomeObjective previous = objectiveHome?.CurrentObjective;
+            objectiveHome = home;
+            CnHomeObjective objective = home?.CurrentObjective;
+            if (!objects.TryGetValue("Home:4", out GameObject window) ||
+                !objects.TryGetValue("Home:2", out GameObject text))
+                return;
+
+            if (objective == null)
+            {
+                window.SetActive(false);
+                return;
+            }
+            Widget label = widgets.Find(widget => widget.Object == text && widget.Label != null);
+            if (label == null) return;
+            label.Label.text = String.IsNullOrWhiteSpace(objective.Description) ? objective.Title : objective.Description;
+            if (window.activeSelf && previous?.Id == objective.Id) return;
+            window.SetActive(true);
+            sceneMotions.Add(StartMotion("Home_Window_In_00", window.transform));
+        }
+
+        // Apply the actual account status to the original Home objects before their enter animation.
+        private void BindCentralSquareAvailability()
+        {
+            CnHomeState home = owner.OriginalHome;
+            if (home == null) return;
+            SetHomeObjectActive("1574304967836189", home.CardCount.HasValue && home.CardCapacity.HasValue);
+            SetHomeObjectActive("1574190619683098", home.BossCoinCount.HasValue);
+            bool missionLocked = home.IsFeatureLocked(CnHomeFeature.Mission);
+            bool arenaLocked = home.IsFeatureLocked(CnHomeFeature.Arena);
+            SetHomeObjectActive("1041608817324026", !missionLocked && home.MissionRewardReady);
+            SetHomeObjectActive("1020314340478216", !arenaLocked && home.ArenaPoints.HasValue);
+            ApplyHomeButtonColor("1894225446638996", missionLocked);
+            ApplyHomeButtonColor("1754026925822528", arenaLocked);
+        }
+
+        // The export gives each optional, account-bound Home decoration a stable object ID.
+        private void SetHomeObjectActive(string id, bool active)
+        {
+            if (objects.TryGetValue("Menu:" + id, out GameObject item)) item.SetActive(active);
+        }
+
+        // Both original UIButton components specify a disabled RGB of 96/255. Store it for opacity animation.
+        private void ApplyHomeButtonColor(string id, bool locked)
+        {
+            if (!objects.TryGetValue("Menu:" + id, out GameObject item)) return;
+            Widget widget = widgets.Find(candidate => candidate.Object == item && candidate.ImageMesh != null);
+            if (widget == null) return;
+            const float component = 96f / 255f;
+            widget.SourceColor = locked ? new Color(component, component, component, widget.SourceColor.a) : ColorValue(widget.Data["color"]);
+            BindOpacity(item.transform)(1);
+        }
+
+        // Recheck current account permissions on taps, including when Home has just been refreshed.
+        private void OpenHomeFeature(CnHomeFeature feature, Action action)
+        {
+            if (owner.OriginalHome?.IsFeatureLocked(feature) == false) action();
+        }
+
         private void BindHomeLabel(Widget widget)
         {
             CnHomeState home=owner.OriginalHome;
@@ -1237,6 +1443,15 @@ namespace Kairisei.Recovery
                 case "Label_BpTime":
                     long? seconds = (long?)home.Wire["user"]["bp_next_sec"];
                     widget.Label.text = home.Bp < home.BpMax && seconds >= 0 ? String.Format("{0}:{1:D2}", seconds / 60, seconds % 60) : "";
+                    break;
+                case "CardNum":
+                    widget.Label.text = home.CardCount.HasValue && home.CardCapacity.HasValue ?
+                        $"{home.CardCount}/{home.CardCapacity}" : "";
+                    break;
+                case "BossCoinCount": widget.Label.text = home.BossCoinCount?.ToString() ?? ""; break;
+                case "BadgeLabel":
+                    if ((string)widget.Node["id"] == "1020314340478216")
+                        widget.Label.text = home.ArenaPoints?.ToString() ?? "";
                     break;
                 case "Label_NumBp":widget.Label.text=home.Bp.ToString();break;
                 case "Label_NumBpMax":widget.Label.text=home.BpMax.ToString();break;
@@ -1325,6 +1540,7 @@ namespace Kairisei.Recovery
         }
         private void OnDestroy()
         {
+            ReleaseArchiveEnlarged();
             ClearSoloBattleWorld();
             ClearHomeBanners();
             visibleBattlePortraits.Clear();

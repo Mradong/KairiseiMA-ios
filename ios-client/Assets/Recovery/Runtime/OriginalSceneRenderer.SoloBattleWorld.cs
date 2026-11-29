@@ -133,6 +133,7 @@ namespace Kairisei.Recovery
                 battleWorldCamera.backgroundColor = Color.black;
                 battleWorldCamera.cullingMask = 1 << BattleWorldLayer;
                 battleWorldCamera.depth = sceneCamera.depth - 1;
+                SetCameraViewport(battleWorldCamera);
                 SetBattleView(battlePlacement.All);
 
                 foreach (Transform part in battleWorldRoot.GetComponentsInChildren<Transform>(true))

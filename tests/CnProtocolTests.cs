@@ -30,6 +30,138 @@ public static class CnProtocolTests
             { "api_url", origin + "/" }, { "version_url", origin + "/local/content/iOS/6000.3.26f1/current/" } };
     }
 
+    // 用隔离服首页回包复验当前目标、新目标及无效条目，所有变体仅在内存中修改。
+    private static void HomeObjectiveChecks(string fixture)
+    {
+        string response = File.ReadAllText(fixture);
+        JObject payload = (JObject)CnProtocol.ParseEnvelope(response).Payload;
+        long userId = (long)payload["user"]["userid"];
+        CnHomeObjective published = CnProtocol.ParseHome(response, userId).CurrentObjective;
+        Check(published != null && published.Id == 1013 && published.Title == "最初的一步" &&
+            published.Description == "通关副本『最初的一步』", "published HomeShow objective");
+
+        // 保留原回包的公共头和通知。每次用同一个实际业务解析器读取变更后的目录。
+        string[] lines = response.TrimStart('\uFEFF').Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
+        CnHomeObjective ReadObjective()
+        {
+            lines[1] = payload.ToString(Newtonsoft.Json.Formatting.None);
+            return CnProtocol.ParseHome(String.Join("\n", lines), userId).CurrentObjective;
+        }
+
+        var group = (JObject)payload["quests"][0];
+        var first = (JObject)group["new_quest"][0];
+        var ongoing = (JObject)first.DeepClone();
+        ongoing["questid"] = 1014;
+        ((JArray)payload["quests"]).Add(new JObject { ["now_quest"] = new JArray(ongoing) });
+        Check(ReadObjective().Id == 1014, "ongoing objective in a later group takes precedence");
+
+        group["clear_quest"] = new JArray(first.DeepClone());
+        group["new_quest"] = new JArray();
+        ((JArray)payload["quests"]).RemoveAt(1);
+        Check(ReadObjective() == null, "completed-only directory removes guidance");
+
+        var oversized = (JObject)first.DeepClone();
+        oversized["questid"] = JToken.Parse("9223372036854775808");
+        var noTitle = (JObject)first.DeepClone();
+        noTitle["title"] = " ";
+        var titleOnly = (JObject)first.DeepClone();
+        titleOnly.Remove("description");
+        group["now_quest"] = new JArray(oversized, noTitle, titleOnly);
+        group["clear_quest"] = new JArray();
+        CnHomeObjective recovered = ReadObjective();
+        Check(recovered.Id == 1013 && recovered.Description == null, "malformed entries precede valid title-only objective");
+
+        payload["quests"] = new JObject();
+        Check(ReadObjective() == null, "malformed objective directory");
+        payload.Remove("quests");
+        Check(ReadObjective() == null, "older HomeShow without objective directory");
+    }
+
+    // 用具备混合章节、纯阅读章节和空目录的主线回包验证原版分类及存档字段。
+    private static void MainQuestChecks()
+    {
+        JObject Group(int id, JArray bosses, JArray stories)
+        {
+            return new JObject {
+                ["boss_groupid"] = id, ["name"] = "试炼", ["stage_type"] = 21, ["pictid"] = 321,
+                ["main_quest_achievement_num"] = 1, ["main_quest_achievement_max"] = 3,
+                ["bosses"] = bosses, ["stories"] = stories
+            };
+        }
+
+        JObject Section(int id, int locked, params JObject[] groups)
+        {
+            return new JObject {
+                ["sectionid"] = id, ["title"] = "章节" + id, ["is_lock"] = locked,
+                ["bg_pictid"] = 123, ["icon_pictid"] = 23, ["boss_groups"] = new JArray(groups),
+                ["unlock"] = new JObject { ["story_title"] = "开端" }
+            };
+        }
+
+        var first = new JObject {
+            ["bossid"] = 30020102, ["difficulty"] = "初级", ["bp_use"] = 1, ["state"] = 2,
+            ["is_only_my_deck"] = 1, ["is_lock"] = 0
+        };
+        var limited = (JObject)first.DeepClone();
+        limited["bossid"] = 30010102;
+        limited["start_rule"] = 3;
+        limited["is_lock"] = 1;
+        var story = new JObject { ["story_teambattleid"] = 850003, ["talkid"] = 540016, ["is_lock"] = 0, ["state_flag"] = 2 };
+        var battle = Section(21, 0, Group(8, new JArray(), new JArray(story)), Group(3, new JArray(first, limited), new JArray()));
+        var reading = Section(51, 1, Group(61, new JArray(), new JArray(story.DeepClone())));
+        var empty = Section(31, 0);
+        var payload = new JObject { ["sections"] = new JArray(battle, reading, empty) };
+        string Envelope() { return "{\"res_code\":0}\n" + payload.ToString(Newtonsoft.Json.Formatting.None) + "\n"; }
+        var sections = CnProtocol.ParseMainQuestSections(Envelope());
+        Check(sections.Count == 3 && sections[0].Id == 21 && sections[1].Id == 51 && sections[2].Id == 31, "main quest preserves section order");
+        Check(!sections[0].IsReadingOnly && sections[1].IsReadingOnly && !sections[2].IsReadingOnly, "battle and empty sections stay in the original battle mode");
+        Check(sections[1].Locked == 1 && (string)sections[1].Unlock["story_title"] == "开端" &&
+            sections[1].BackgroundId == 123 && sections[1].IconId == 23, "main quest retains chapter lock, original art and requirement");
+        var group = sections[0].Groups[1];
+        Check(sections[0].Groups[0].Id == 8 && group.Id == 3 && group.PortraitId == 321 &&
+            group.Completed == 1 && group.Total == 3, "main quest preserves original group order and account achievement");
+        Check(group.Difficulties.Count == 2 && group.Difficulties[0].BossId == 30020102 && group.Difficulties[0].BpCost == 1 &&
+            group.Difficulties[0].State == 2 && !group.Difficulties[0].EntryRules.AllowsPartnerSource(false), "main quest reuses solo admission with named fields");
+        Check(group.Difficulties[1].Locked == 1 && !group.Difficulties[1].EntryRules.AllowsSolo &&
+            group.Difficulties[1].BossId == 30010102, "main quest keeps locked and multi-only state in publication order");
+        Check((long)sections[1].Groups[0].Stories[0]["talkid"] == 540016 &&
+            (long)sections[1].Groups[0].Stories[0]["state_flag"] == 2, "main quest retains story identity and reading progress");
+        payload["sections"] = new JArray();
+        Check(CnProtocol.ParseMainQuestSections(Envelope()).Count == 0, "empty main quest publication");
+        payload.Remove("sections");
+        Reject(() => CnProtocol.ParseMainQuestSections(Envelope()), "missing main quest directory");
+    }
+
+    // 用首页角色数据核对 PC 容量检查的顺序、临界值与旧回包缺字段的行为。
+    private static void MainQuestCapacityChecks(string fixture)
+    {
+        string[] lines = File.ReadAllText(fixture).TrimStart('\uFEFF').Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
+        var payload = JObject.Parse(lines[1]);
+        var user = (JObject)payload["user"];
+        long userId = (long)user["userid"];
+        CnHomeState ReadHome()
+        {
+            lines[1] = payload.ToString(Newtonsoft.Json.Formatting.None);
+            return CnProtocol.ParseHome(String.Join("\n", lines), userId);
+        }
+
+        user["card_num"] = 100;
+        user["card_max"] = 100;
+        user["sphr_num"] = 501;
+        user["sphr_max"] = 500;
+        user["buddy_num"] = 40;
+        user["buddy_max"] = 40;
+        var block = ReadHome().MainQuestCapacityBlock();
+        Check(block?.Kind == CnInventoryKind.Card && block.Value.Count == 100 && block.Value.Capacity == 100, "full card inventory wins priority");
+        user["card_num"] = 99;
+        block = ReadHome().MainQuestCapacityBlock();
+        Check(block?.Kind == CnInventoryKind.Sphere && block.Value.Count == 501 && block.Value.Capacity == 500, "full sphere inventory takes second priority");
+        user.Remove("sphr_max");
+        Check(ReadHome().MainQuestCapacityBlock()?.Kind == CnInventoryKind.Buddy, "unknown capacity does not mask a known full buddy inventory");
+        user["buddy_num"] = 39;
+        Check(!ReadHome().MainQuestCapacityBlock().HasValue, "inventory below capacity and missing legacy pair");
+    }
+
     private static void UnitChecks()
     {
         Check(ServerEndpoint.Parse("game.example.com").BaseUri.Port == 26040, "default game port");
@@ -158,6 +290,22 @@ public static class CnProtocolTests
 
         CnLogin login = CnProtocol.ParseLogin(LoginBody("http://127.0.0.1:26040").ToString(), server);
         Check(login.UserId == 1337 && login.SessionKey == Session, "login identity");
+        Check(login.EnlargedCardUri(10002013) == null, "older login leaves enlarged images unavailable");
+        JObject imageLogin = LoginBody("http://127.0.0.1:26040");
+        imageLogin["res_img_url"] = "https://assets.example/image/abc123";
+        CnLogin cdn = CnProtocol.ParseLogin(imageLogin.ToString(), server);
+        Check(cdn.EnlargedCardUri(10002013).AbsoluteUri == "https://assets.example/image/abc123/chr51/chr51_10002013.png",
+            "card image uses the versioned public CDN path");
+        Check(cdn.EnlargedCardUri(0) == null && cdn.EnlargedCardUri(100000000) == null, "invalid large picture IDs");
+        imageLogin["res_img_url"] = "http://127.0.0.1:26040/local/resources/image/dev/";
+        Check(CnProtocol.ParseLogin(imageLogin.ToString(), server).EnlargedCardUri(10002014).AbsolutePath ==
+            "/local/resources/image/dev/chr51/chr51_10002014.png", "same-origin local image publication");
+        foreach (string invalid in new[] { "file:///tmp/pictures", "http://other.example/images", "https://a:b@other.example/img",
+            "https://other.example/img?query=1", "https://other.example/img#fragment" })
+        {
+            imageLogin["res_img_url"] = invalid;
+            Check(CnProtocol.ParseLogin(imageLogin.ToString(), server).EnlargedCardUri(10002013) == null, "invalid optional image root");
+        }
         JObject badLogin = LoginBody("http://127.0.0.1:26040");
         badLogin["api_url"] = "http://other.example:26040/";
         Reject(delegate { CnProtocol.ParseLogin(badLogin.ToString(), server); }, "session forwarding to another origin");
@@ -227,12 +375,55 @@ public static class CnProtocolTests
         }
     }
 
+    // Check the original default option, supplied ceiling, same-account receipt and rejected balance states.
+    private static void CardExpansionChecks()
+    {
+        const string header = "{\"res_code\":0}\n";
+        var user = new JObject { ["userid"] = 11, ["card_num"] = 100, ["card_max"] = 100,
+            ["card_extend_limit"] = 5, ["coin"] = 15, ["coin_free"] = 25 };
+        var home = new CnHomeState { UserId = 11, CardCapacity = 100, CardCount = 100,
+            Wire = new JObject { ["user"] = user } };
+        Check(CnProtocol.TryQuoteCardExpansion(home, out long capacity, out long balance) &&
+            capacity == 100 && balance == 40 && CnProtocol.CardExpansionAmount == 5 &&
+            CnProtocol.CardExpansionPrice == 40, "original card expansion quote at exact balance");
+        Check(CnProtocol.CreateCardExpansionRequest(Session) == Session + "{\"type\":2,\"param\":0}",
+            "original capacity dialog sends CoinUse Card option zero");
+        user["card_extend_limit"] = 4;
+        Check(!CnProtocol.TryQuoteCardExpansion(home, out _, out _), "expansion unavailable beyond server ceiling");
+        user.Remove("card_extend_limit");
+        Check(!CnProtocol.TryQuoteCardExpansion(home, out _, out _), "unknown server ceiling does not enable a purchase");
+        user["card_extend_limit"] = 5;
+
+        var otherUser = new JObject { ["userid"] = 12, ["card_max"] = 105, ["card_num"] = 100, ["coin"] = 0, ["coin_free"] = 0 };
+        var reply = new JObject { ["type"] = 2, ["user"] = otherUser };
+        string Envelope() { return header + reply.ToString(Newtonsoft.Json.Formatting.None); }
+        Reject(() => CnProtocol.ApplyCardExpansion(home, 100, Envelope()), "wrong account receipt");
+        otherUser["userid"] = 11;
+        otherUser["card_max"] = 104;
+        Reject(() => CnProtocol.ApplyCardExpansion(home, 100, Envelope()), "insufficient increase receipt");
+        Check(home.CardCapacity == 100 && (long)user["coin"] == 15 && (long)user["coin_free"] == 25,
+            "rejected receipts leave capacity and wallet unchanged");
+        otherUser["card_max"] = 105;
+        Check(CnProtocol.ApplyCardExpansion(home, 100, Envelope()) == 105 && home.CardCapacity == 105 &&
+            home.CardCount == 100 && (long)user["coin"] == 0 && (long)user["coin_free"] == 0 &&
+            !home.MainQuestCapacityBlock().HasValue, "server receipt updates wallet and removes the full-card admission block");
+        Check(!CnProtocol.TryQuoteCardExpansion(home, out _, out _), "updated capacity reaches the exact server ceiling");
+    }
+
     public static int Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
         try
         {
             UnitChecks();
+            MainQuestChecks();
+            CardExpansionChecks();
+            string homeFixture = Environment.GetEnvironmentVariable("IOS_HOME_OBJECTIVE_FIXTURE");
+            if (!String.IsNullOrEmpty(homeFixture))
+            {
+                HomeObjectiveChecks(homeFixture);
+                MainQuestCapacityChecks(homeFixture);
+            }
             if (args.Length == 1) NetworkChecks(args[0]);
             if (args.Length == 2)
             {
@@ -256,7 +447,18 @@ public static class CnProtocolTests
                 Check(actualCollection.Cards.Count == 10 && actualCollection.Decks.Count == 4 && actualCollection.Cards.ContainsKey(actualCollection.Decks[0].Cards[0]), "isolated service starter cards and decks");
                 var choices = CnProtocol.SelectSoloDecks(actualCollection);
                 Check(choices.Count == 4 && choices[2].ArthurType == 3 && choices[2].Index == 0, "isolated service own deck choices");
-                string ownDeckBody = new CnSoloPartyDraft().CreateStartRequest(Session, 30010102, choices[2]);
+                // 此用例仅开放主控卡组的槽位，按当前编队规则验证无队友的出发请求。
+                var playerOnlySlots = new JObject {
+                    ["slot1_arthur_type"] = 3, ["slot2_arthur_type"] = -1,
+                    ["slot3_arthur_type"] = -1, ["slot4_arthur_type"] = -1
+                };
+                var playerOnlyQuest = new CnQuest {
+                    BossId = 99,
+                    EntryRules = new CnSoloEntryRules(0, new JObject {
+                        ["entry_limit"] = new JArray(playerOnlySlots)
+                    })
+                };
+                string ownDeckBody = new CnSoloPartyDraft().CreateStartRequest(Session, playerOnlyQuest, 1337, choices[2]);
                 JObject ownDeckRequest = JObject.Parse(ownDeckBody.Substring(Session.Length));
                 Check((int)ownDeckRequest["deck_arthur_type"] == 3 && (int)ownDeckRequest["deck_arthur_type_idx"] == 0 && ((JArray)ownDeckRequest["partner_deck_selects"]).Count == 0, "own deck included in prepared start request");
                 actualCollection.Decks.Add(actualCollection.Decks[2]);

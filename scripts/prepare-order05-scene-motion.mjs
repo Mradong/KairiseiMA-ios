@@ -6,12 +6,20 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const recovery = 'ios-client/Assets/Recovery';
-const read = name => fs.readFileSync(path.join(root, name), 'utf8');
-const layout = JSON.parse(read(recovery + '/OriginalSceneContent/OriginalScenes.json'));
+const sourceRoot = process.env.KAIRISEI_PC_EXPORT_ROOT ?? root;
+const capacityOnly = process.argv.includes('--capacity-only');
+const archivePreviewOnly = process.argv.includes('--archive-preview-only');
+const cardDetailOnly = process.argv.includes('--card-detail-only');
+const archivePreviewClip = 'test-output/order06-09-resource-cohort/export-expanded/ExportedProject/Assets/AnimationClip/TeamSlSt_Chr_In_00.anim';
+const read = name => fs.readFileSync(path.join(sourceRoot, name), 'utf8');
+const folder = path.join(root, recovery, 'OriginalSceneContent');
+const layout = JSON.parse(fs.readFileSync(path.join(folder, 'OriginalScenes.json'), 'utf8'));
 const base = 'recovered-unity/ExportedProject/Assets';
 const sources = new Set([base + '/AnimationClip/Title_TS_Loop_00.anim', base + '/AnimationClip/Title_Connect_Loop_00.anim']);
 for (const option of ['01', '02', '03', '04']) sources.add(base + '/AnimationClip/Cmn_Std_Out' + option + '_00.anim');
 for (const scene of layout.definitions) {
+  if (scene.closeAnimation) sources.add(scene.closeAnimation);
+  for (const close of scene.detailCloseClips ?? []) sources.add(close.source);
   for (const node of scene.nodes) {
     if (node.enterAnimation) sources.add(node.enterAnimation.source);
   }
@@ -23,8 +31,25 @@ const alphaKey = /^        time:\s*(\S+)\r?\n        value:\s*(\S+)\r?\n        
 const section = (yaml, name) => yaml.split(new RegExp('^  ' + name + ':\\r?$', 'm'))[1]?.split(/^  m_/m)[0] ?? '';
 const targetPath = data => data.match(/^    path:([^\r\n]*)/m)?.[1].trim() ?? '';
 const clips = {};
+if (cardDetailOnly) {
+  sources.clear();
+  const detail = layout.definitions.find(scene => scene.name === "CardDetail");
+  assert(detail);
+  for (const close of detail.detailCloseClips) sources.add(close.source);
+  for (const node of detail.nodes) if (node.enterAnimation) sources.add(node.enterAnimation.source);
+} else if (archivePreviewOnly) {
+  sources.clear();
+  sources.add(archivePreviewClip);
+} else if (capacityOnly) {
+  sources.clear();
+  const capacity = layout.definitions.find(scene => scene.name === 'CapacityLimit');
+  assert(capacity?.closeAnimation && capacity.nodes[0].enterAnimation, 'Missing original capacity clips');
+  sources.add(capacity.nodes[0].enterAnimation.source);
+  sources.add(capacity.closeAnimation);
+} else if (fs.existsSync(path.join(sourceRoot, archivePreviewClip))) sources.add(archivePreviewClip);
 for (const source of [...sources].sort()) {
   const yaml = read(source);
+  if (source === archivePreviewClip) assert.equal(sha(yaml), '5aaea840c2cd9ce97473e02128061179b2d020c1644dbcd679fd60d1d406194e');
   const name = path.posix.basename(source, '.anim');
   const tracks = [];
   for (const [field, property] of [['m_PositionCurves', 'position'], ['m_ScaleCurves', 'scale']]) {
@@ -44,6 +69,15 @@ for (const source of [...sources].sort()) {
   const duration = Math.max(0, ...tracks.flatMap(track => track.keys.map(key => key[0])));
   const stop = Number(yaml.match(/^    m_StopTime: ([^\r\n]+)/m)?.[1]);
   clips[name] = { source, sha256: sha(yaml), duration: loop ? Math.max(duration, stop) : duration, loop, tracks };
+}
+
+const output = path.join(folder, 'OriginalSceneMotion.json');
+if (capacityOnly || archivePreviewOnly || cardDetailOnly) {
+  const existing = JSON.parse(fs.readFileSync(output, 'utf8'));
+  Object.assign(existing.clips, clips);
+  fs.writeFileSync(output, JSON.stringify(existing, null, 2) + '\n');
+  console.log(JSON.stringify({ clips: Object.keys(clips) }));
+  process.exit(0);
 }
 
 const title = layout.definitions.find(scene => scene.name === 'Title');
@@ -109,6 +143,6 @@ for (const node of menu.nodes) {
 const menuAtlases = [...menuFrames].map(([source, names]) => readFrames(source, names));
 const menuSprites = Object.fromEntries(menuAtlases.flatMap(atlas => Object.entries(atlas.frames)
   .map(([name, uv]) => [name, { texture: atlas.texture, uv, source: atlas.source, sha256: atlas.sha256 }])));
-const output = path.join(root, recovery + '/Resources/OriginalSceneMotion.json');
+
 fs.writeFileSync(output, JSON.stringify({ schemaVersion: 1, titleHitBox, roleHitBoxes, clips, atlases, menuSprites }, null, 2) + '\n');
 console.log(JSON.stringify({ clips: Object.keys(clips).length, tracks: Object.values(clips).reduce((total, clip) => total + clip.tracks.length, 0), titleHitBox }));

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-28T10:24:59.465Z",
-  "stage": "order06-09-0.0.14",
+  "generatedAt": "2026-11-29T03:14:59.935Z",
+  "stage": "order06-09-0.0.14-ipad",
   "gameplayReady": false,
   "files": [
     {
@@ -1560,8 +1560,8 @@
     },
     {
       "path": "ios-client/Assets/Recovery/Editor/RecoveryBuild.cs",
-      "bytes": 6605,
-      "sha256": "b7a4709ae727190b1def8b1e8c1b7dde31faec7a142741805aa134df221755d5"
+      "bytes": 6815,
+      "sha256": "efb0152cbcd3f65f3dbddf5adbf42d4b8c644bb705e005bfdfb7d5cf0f7bdc0d"
     },
     {
       "path": "ios-client/Assets/Recovery/Editor/RecoveryContentBuild.cs",
@@ -1580,8 +1580,8 @@
     },
     {
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/OriginalSceneMotion.json",
-      "bytes": 31052,
-      "sha256": "d303052eab082c9cd0060e15e20999c391254aff04e0baeb8151d7ab9a5e5e07"
+      "bytes": 42284,
+      "sha256": "0a2002b37c3c75f3b0d071232a393912b62ae36f81ec188d9c02b59788b56ee3"
     },
     {
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/OriginalSceneMotion.json.meta",
@@ -1590,8 +1590,8 @@
     },
     {
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/OriginalScenes.json",
-      "bytes": 835619,
-      "sha256": "da47cdc2474948fecb2cc6e2a2c50ae3fcedf7883ea85aca59b5d2ab55d843ac"
+      "bytes": 1965013,
+      "sha256": "b75929a73a7bf3439d63be981bac9aaf724f859bbd53aefa9ff5b9d5f949b801"
     },
     {
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-034cf1ce187064ee.png",
@@ -1602,6 +1602,11 @@
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-06ac166d068ee988.png",
       "bytes": 49961,
       "sha256": "1622a14f4f8670263567c6d1b0e63bd91d7c27dba4a6a8d5bfe1f22b75caf02a"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-0cf2ac08bebb3c58.png",
+      "bytes": 256338,
+      "sha256": "b16cb1121394a28f0517eb5041b0ad8a4d9bd32e18ef44372e51e153039a191e"
     },
     {
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-187986e680b67b13.png",
@@ -1634,6 +1639,16 @@
       "sha256": "be23834462893cacdfff6608c210a71e7ed23c95ae79b86891e3047243cf3732"
     },
     {
+      "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-3d7abb9939910f7e.png",
+      "bytes": 170748,
+      "sha256": "cd773672bb68d05e2bd4328281c233351d93ea3ebf94715b7ce6a206f2355052"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-4248792681fac0bc.png",
+      "bytes": 187874,
+      "sha256": "b91f4105f26b35e7fe5d6ca9ac2bdecd641c38b872388056062fbe90bc005d06"
+    },
+    {
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-4498014ee1b25b61.png",
       "bytes": 239,
       "sha256": "b566afd91aace353462f9c0f80ddbe1b3c3e55436408cb1d83a81cb42f39b681"
@@ -1644,6 +1659,11 @@
       "sha256": "1fc20185819e3132127f52d9d45e548a5b315db497b924f95e9bee7fbddd3897"
     },
     {
+      "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-5eb9517a0fcc8b0b.png",
+      "bytes": 2531591,
+      "sha256": "0fd71488ed4e7639b31f141f387d085129797e70fef7051a8833b28901eb3eb0"
+    },
+    {
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-6650ab84c48f3a2e.png",
       "bytes": 812107,
       "sha256": "cdc7bf960220fb2f8d941fae763f23145e552a11fdc776a6de8876fff58e6e43"
@@ -1652,6 +1672,16 @@
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-6be97ef44f0c72e5.png",
       "bytes": 1403489,
       "sha256": "6f9fae419bb48f9875dae485808a6022a8c4b1ae450500f059b4385fca3c8584"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-70f42b62d9f38ae2.png",
+      "bytes": 52517,
+      "sha256": "9ecfd6b8548c4977a40c38e3f5f051e3f0757196913abc9b44e0cf146639d7d3"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-809d9687e1e28c9f.png",
+      "bytes": 902721,
+      "sha256": "7bc305d27576937f353e8a3750e8013a63941b661697b626b3039b19ed1cbec8"
     },
     {
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-93d5a219b90807b1.png",
@@ -1674,6 +1704,11 @@
       "sha256": "65ec90c1b8839196aa2dc8e5a4bec098071f83165cca7284dedfb2d6fbd508f0"
     },
     {
+      "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-aac8365bd5166bfd.png",
+      "bytes": 345773,
+      "sha256": "f3711a3cb2ffa9b57c421a1dc19038c8b1a53d945832cde968a2fa0bf696de19"
+    },
+    {
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-ab9f92cbdce8763f.png",
       "bytes": 283021,
       "sha256": "28acc7f6bae49af83baabec876a973cfb7a30c26bae034e8f79facf6825e6a0f"
@@ -1687,6 +1722,11 @@
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-bfe71eb065acf08a.png",
       "bytes": 365784,
       "sha256": "9bc112880e9a06800b37eddb8fc9c0f995fce47c2d364a585151a4f30c7f26d1"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-c7901a9faf84f552.png",
+      "bytes": 311583,
+      "sha256": "5fa0a036c2e5faaac58334adb88a1e59724918e28d79566223b5bb15bd9345ab"
     },
     {
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-d0651066b6137c5f.png",
@@ -1704,6 +1744,16 @@
       "sha256": "fb0da0050df89879648af83206989060d11d7932093adbdd9a9c89f84e51bb4f"
     },
     {
+      "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-f91f9c310ced6de0.png",
+      "bytes": 525010,
+      "sha256": "6719bc4e6047f94fe951a601453f6c806112ab1c37f03e8eb9dd4b26111aee07"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-f939bc4ae601e929.png",
+      "bytes": 324955,
+      "sha256": "78736be71b6210b875757e9bf4335491eb41bd75c5794beca316e3ade7c9021c"
+    },
+    {
       "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-f9adbd1cf24c78c3.png",
       "bytes": 1300597,
       "sha256": "45c9cdd821c2357a343f9321bf9073a5569cd1e74a998d1f751e139a472524e5"
@@ -1719,14 +1769,19 @@
       "sha256": "604c2677ea91b548c4911dd404a6b27581d457f45ebb161084571c953fccc523"
     },
     {
+      "path": "ios-client/Assets/Recovery/OriginalSceneContent/original-ffa35c3940ed33fb.png",
+      "bytes": 1706713,
+      "sha256": "abb7d4ff51398d7179a065ffe88c55c8d4eeeccb0bea530db2c2a0bfe29e8a44"
+    },
+    {
       "path": "ios-client/Assets/Recovery/OriginalWorkContent/OriginalCards.json",
       "bytes": 1236147,
       "sha256": "40b5154705934aed087eb9dfd34d9545c7c5ffad087c22a08123d0f4d02c6e21"
     },
     {
       "path": "ios-client/Assets/Recovery/OriginalWorkContent/OriginalEnemyPortraits.json",
-      "bytes": 229284,
-      "sha256": "d0e7b58dbcaf2619e24e6e4e94b0593606104a992e340dd7eaca7b6a3cc5e14e"
+      "bytes": 521320,
+      "sha256": "3d9d682beb1e1aebbd9deab4c61cff0d93d06db7884443e03a4aa29bbb43907f"
     },
     {
       "path": "ios-client/Assets/Recovery/OriginalWorkContent/OriginalWork.json",
@@ -2865,8 +2920,8 @@
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/CnProtocol.cs",
-      "bytes": 72173,
-      "sha256": "fbe1f5c39c736a585fe44fe0f5172f4d2605bd0028a0a73ae8d040dff16c0454"
+      "bytes": 92269,
+      "sha256": "b2638f7b6f94e3c48bf06b587512d7ba9805ea9a6bed0b59a16461ad02f36d4f"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/CnSoloBattleSession.cs",
@@ -2914,9 +2969,59 @@
       "sha256": "3e32a0b672ad45e1a668373ead64a53e92545862608f8999db4fbb17f62463f6"
     },
     {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.ArchiveCardDetail.cs",
+      "bytes": 12679,
+      "sha256": "1521db763b7f927b0eebde112f7668c9929324a3db2897b1f81c75856663bb23"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.ArchiveCardDetail.cs.meta",
+      "bytes": 60,
+      "sha256": "d685fb0f42106c82cb5ae0f30e16c18301fe5eb0125d09a047410399fed665ab"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.ArchiveEnlarged.cs",
+      "bytes": 12684,
+      "sha256": "19abcec9ca1bee960f70d846fe592074dca820ee5ac0d51962c0ba09769fd67f"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.ArchiveEnlarged.cs.meta",
+      "bytes": 60,
+      "sha256": "97b52f906adf127214064b56631174da017d863520f6920215c3ce16f70f1489"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.ArchiveMaterial.cs",
+      "bytes": 18557,
+      "sha256": "09c7a689cb69f4a429dafb2789b5ab620545747e771cc88ea837cf355730019b"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.ArchiveMaterial.cs.meta",
+      "bytes": 60,
+      "sha256": "a573e6c88da1fbf71dc5fb44b469fc958766ab7fbb4da2f4db5ccec0f5ab2808"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.ArchiveSearch.cs",
+      "bytes": 18345,
+      "sha256": "9947f713f8ade51b4f1505ecc7035aae8f44bedccf4e11b81ee5caacbd2e784d"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.ArchiveSearch.cs.meta",
+      "bytes": 60,
+      "sha256": "f9a2c76433cc98bb51ee4ef8ddc86c39aa10ed2aae3ba00b1ac3dbe119a92516"
+    },
+    {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.Deck.cs",
-      "bytes": 16284,
-      "sha256": "041817dacbe2032826b94fae58f078a2acde1eebcdcb8d1202212f49df9918b8"
+      "bytes": 17999,
+      "sha256": "eabb2444e6b979c9e5841f6babf34ae4658348bc7e1a3fe213708e6ee8d71d46"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.MainQuest.cs",
+      "bytes": 12660,
+      "sha256": "b7e49ced90337eaf818af3cdc67b3325def5bcb69e605ea40579a0aa45faa8bb"
+    },
+    {
+      "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.MainQuest.cs.meta",
+      "bytes": 60,
+      "sha256": "fb9a978888bcbbf2ac83b05e6adc9eec79f2128dc0c85c6dd0d96eac104ca68e"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattle.cs",
@@ -2940,8 +3045,8 @@
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloBattleWorld.cs",
-      "bytes": 8863,
-      "sha256": "b4ecade5e557fbcbba49799a32759021f11a634043563b59a78acb5602205a94"
+      "bytes": 8917,
+      "sha256": "4a95e884c474c1ab5a2113ac2ed19362065ecfb0bd9ff96928a897563fa10f96"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.SoloResult.cs",
@@ -2950,13 +3055,13 @@
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.Work.cs",
-      "bytes": 16618,
-      "sha256": "c0c0e94ef108247887cc869183ce2b1afb50a0a92a404d45198fbf0025e9a2e2"
+      "bytes": 30968,
+      "sha256": "ee89872dbffbfece1f565846462ba3581913f65fe1a08e9a5b433ca9b43ba9df"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneRenderer.cs",
-      "bytes": 71554,
-      "sha256": "c604ea730260f80a897c7b5d549bce86d5fc815a50eeb0b5574525df587c949a"
+      "bytes": 83826,
+      "sha256": "37503aa58a34962f73f512cfa85ba1cf6f6b2a1f62c791183a8b862a03ccc3fe"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/OriginalSceneSprite.shader",
@@ -2975,8 +3080,8 @@
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/RecoveryBootstrap.cs",
-      "bytes": 62740,
-      "sha256": "395691bdbddc9e2507c3d97698b9731eab658ca0751b797db016e2b8eafa4518"
+      "bytes": 71847,
+      "sha256": "55395ff11f7d3ea34552d39dcadb36fd0ff094bba8516f7a6ae0b31e0a0306de"
     },
     {
       "path": "ios-client/Assets/Recovery/Runtime/RecoveryContent.cs",
@@ -3555,13 +3660,13 @@
     },
     {
       "path": "scripts/prepare-order05-original-scenes.mjs",
-      "bytes": 17562,
-      "sha256": "1ae8043ca77c5e4d891abdb0de43e1ee890e724762a0526176746eb1052b3910"
+      "bytes": 47611,
+      "sha256": "6e3abea9de3126738dca77ab573287cd6624ac81b000afd451e506ffe6e217a0"
     },
     {
       "path": "scripts/prepare-order05-scene-motion.mjs",
-      "bytes": 7461,
-      "sha256": "a2f86b2a3bbf2c0d6c78ddf2a739be77aefe9526bf8d0b9e7b85240589cb3b3d"
+      "bytes": 9363,
+      "sha256": "db90079c55b18dc3eba7e1535bc87688562b7ea50618df64784527cf34d22d10"
     },
     {
       "path": "scripts/prepare-order05-scene-resource-collector.mjs",
@@ -3572,6 +3677,11 @@
       "path": "scripts/prepare-order05-world-assets.mjs",
       "bytes": 6521,
       "sha256": "67d062235ae8c002b14fa3ce28d4344965344358a567f6ec96ce7a10cff5151b"
+    },
+    {
+      "path": "scripts/prepare-order06-archive-previews.mjs",
+      "bytes": 6911,
+      "sha256": "50e7aec2099e1d0bf8d0215f304f5dcc5c6f2bfbb38a1aaa64846395981e7ed3"
     },
     {
       "path": "scripts/prepare-registered-wave-checkpoint.mjs",
@@ -3935,8 +4045,8 @@
     },
     {
       "path": "tests/CnProtocolTests.cs",
-      "bytes": 31356,
-      "sha256": "1964c5a703c706992a4258f3351351ef44d03d837162eea78220fd0799d87351"
+      "bytes": 44198,
+      "sha256": "5764dbcf31f33f9ded6339d4903f6fcfd1b4289c13aa35f68f460119bf31a417"
     },
     {
       "path": "tests/CombatTableSetTests.cs",

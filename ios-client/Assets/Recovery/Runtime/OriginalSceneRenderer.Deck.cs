@@ -49,10 +49,10 @@ namespace Kairisei.Recovery
         }
 
         // Pair the inventory instance with its definition. The original icon uses the max portrait only at both caps.
-        public (string Caption, string Portrait) DescribeDeckCard(CnCardCollection collection, long ownedId)
+        public (bool Occupied, string Caption, string Portrait) DescribeDeckCard(CnCardCollection collection, long ownedId)
         {
-            if (ownedId == 0) return ("空槽", null);
-            if (!collection.Cards.TryGetValue(ownedId, out CnCard card)) return ("库存未返回\n" + ownedId, null);
+            if (ownedId == 0) return (false, "空槽", null);
+            if (!collection.Cards.TryGetValue(ownedId, out CnCard card)) return (true, "库存未返回\n" + ownedId, null);
             JObject definition = WorkCardDefinition(card.CardId);
             string name = WorkCardName(card.CardId, definition);
             long picture = (long?)definition?["normalPicture"] ?? 0;
@@ -60,7 +60,7 @@ namespace Kairisei.Recovery
             if (definition != null && levelMax?.Type == JTokenType.Integer && love?.Type == JTokenType.Integer &&
                 (long)levelMax > 0 && card.Level >= (long)levelMax && (long)love >= (long)definition["loveMax"])
                 picture = (long)definition["maximumPicture"];
-            return (name + "\nLv." + card.Level, WorkCardPortrait(picture));
+            return (true, name + "\nLv." + card.Level, WorkCardPortrait(picture));
         }
 
         private JObject WorkCardDefinition(long cardId) => workCards?[cardId.ToString(CultureInfo.InvariantCulture)] as JObject;
@@ -114,21 +114,21 @@ namespace Kairisei.Recovery
         }
 
         // Render a single live deck using the original DeckSl board and CardSlot geometry.
-        public void ShowDeckEditor(string deckName, IReadOnlyList<(string Caption, string Portrait)> cards, Action<int> selectSlot,
+        public void ShowDeckEditor(string deckName, IReadOnlyList<(bool Occupied, string Caption, string Portrait)> cards, Action<int> selectSlot,
             Action previous, Action next, Action save, Action back)
         {
             ShowDeckBoard(DeckEditor, deckName, cards, selectSlot, previous, next, save, back);
         }
 
         // The party deck browser displays the same board with read-only slots and a confirm action.
-        public void ShowQuestDeck(string deckName, IReadOnlyList<(string Caption, string Portrait)> cards, Action previous, Action next,
+        public void ShowQuestDeck(string deckName, IReadOnlyList<(bool Occupied, string Caption, string Portrait)> cards, Action previous, Action next,
             Action confirm, Action back)
         {
             ShowDeckBoard(QuestDeck, deckName, cards, null, previous, next, confirm, back);
         }
 
         // Project the original deck board and bind the controls provided by the current flow.
-        private void ShowDeckBoard(string scene, string deckName, IReadOnlyList<(string Caption, string Portrait)> cards, Action<int> selectSlot,
+        private void ShowDeckBoard(string scene, string deckName, IReadOnlyList<(bool Occupied, string Caption, string Portrait)> cards, Action<int> selectSlot,
             Action previous, Action next, Action confirm, Action back)
         {
             var source = WorkNodeIndex("DeckSl");
@@ -145,24 +145,19 @@ namespace Kairisei.Recovery
             AddDeckButton(source, nodes, "1726790013014859", "1632746491512912", "previous", previous);
             AddDeckButton(source, nodes, "1693329660128220", "1632746491512912", "next", next);
             var output = new JArray(nodes.Values);
-            var slotSource = source[SlotArtwork];
             for (int index = 0; index < cards.Count; index++)
             {
-                Vector2 point = DeckSlotPositions[index];
-                // The leader template is left-anchored. Its portrait occupies the authored
-                // LeaderCardSlot/Anm_Color section to the right of the slot origin.
-                if (index == 0) point += new Vector2(150, -20);
                 string key = "slot-" + index;
                 int slot = index;
                 if (selectSlot != null) deckActions.Add(key, () => selectSlot(slot));
-                AddCardTile(output, slotSource, key, "1295926465608920", point, index == 0 ? 280 : 130,
-                    cards[index], selectSlot == null ? null : "deckAction", key);
+                AddCardTile(output, source, key, "1295926465608920", DeckSlotPositions[index], cards[index],
+                    index == 0, selectSlot == null ? null : "deckAction", key);
             }
             ShowScene(scene, new JObject { { "name", scene }, { "nodes", output } });
         }
 
         // The original CardInve picker lays out five cards per row.
-        public void OpenDeckInventory(int count, Func<int, (string Caption, string Portrait)> card, Action<int> select, Action back)
+        public void OpenDeckInventory(int count, Func<int, (bool Occupied, string Caption, string Portrait)> card, Action<int> select, Action back)
         {
             workPage = DeckInventory;
             workCount = count;
@@ -174,7 +169,7 @@ namespace Kairisei.Recovery
             RenderDeckInventory();
         }
 
-        private Func<int, (string Caption, string Portrait)> inventoryCard;
+        private Func<int, (bool Occupied, string Caption, string Portrait)> inventoryCard;
 
         // Build only visible inventory tiles. A swipe scrolls by one authored five-card row.
         private void RenderDeckInventory()
@@ -193,7 +188,7 @@ namespace Kairisei.Recovery
             {
                 int index = slot + workFirst;
                 var position = new Vector2(start.x + slot % 5 * 140, start.y - slot / 5 * 130);
-                AddCardTile(output, deck[SlotArtwork], "owned-" + slot, parent, position, 130, inventoryCard(index), "workIndex", index);
+                AddCardTile(output, deck, "owned-" + slot, parent, position, inventoryCard(index), false, "workIndex", index);
             }
             ShowScene(DeckInventory, new JObject { { "name", DeckInventory }, { "nodes", output } });
         }
@@ -217,41 +212,82 @@ namespace Kairisei.Recovery
 
         private static void SetWorkAxis(JObject node, int axis, float value) { node["position"][axis] = value; }
 
-        // Project the authored slot frame and, when verified artwork is available, its original chr20 portrait.
-        private static void AddCardTile(JArray output, JObject source, string id, string parent,
-            Vector2 position, int width, (string Caption, string Portrait) card, string actionKey, JToken actionValue)
+        // The selection image belongs to an empty slot. The clickable position stays the same even if card art is absent.
+        private static void AddCardTile(JArray output, Dictionary<string, JObject> source, string id, string parent,
+            Vector2 origin, (bool Occupied, string Caption, string Portrait) card, bool leader, string actionKey, JToken actionValue)
         {
-            var image = (JObject)source.DeepClone();
-            image["id"] = id;
-            image["parent"] = parent;
-            image["position"] = new JArray(position.x, position.y, 0);
-            image["scale"] = new JArray(width, 120, 1);
-            image["active"] = true;
-            image["enterAnimation"] = null;
-            if (actionKey != null) image[actionKey] = actionValue;
-            output.Add(image);
-            int depth = (int)image["widgets"][0]["depth"];
-            bool hasPortrait = card.Portrait != null;
-            if (hasPortrait)
-                output.Add(new JObject {
-                    { "id", id + "-portrait" }, { "parent", parent }, { "name", "CardPortrait" }, { "active", true },
-                    { "position", new JArray(position.x, position.y + 22, -1) }, { "scale", new JArray(68, 68, 1) },
-                    { "rotation", new JArray(0, 0, 0, 1) }, { "scripts", new JArray() },
-                    { "widgets", new JArray(new JObject {
-                        { "id", id + "-portrait" }, { "kind", "UITexture" }, { "enabled", true },
-                        { "depth", depth + 1 }, { "pivot", 4 }, { "color", new JArray(1, 1, 1, 1) },
-                        { "resolved", new JObject { { "texture", card.Portrait }, { "uv", new JArray(0, 0, 1, 1) } } },
-                    }) },
-                });
+            Vector2 center = leader ? origin + new Vector2(150, -20) : origin;
+            int width = leader ? 292 : 130;
+            JObject hit = CopyCardArt(source[SlotArtwork], id, parent, center);
+            hit["scale"] = new JArray(width, 120, 1);
+            if (card.Occupied)
+            {
+                var widget = (JObject)hit["widgets"][0];
+                widget["kind"] = "UIHitArea";
+                widget.Remove("resolved");
+            }
+            if (actionKey != null) hit[actionKey] = actionValue;
+            output.Add(hit);
+            if (!card.Occupied) return;
+
+            if (leader)
+            {
+                // The original LeaderCardSlot links its Card at y=-10. Keep its filter and leader banner at their authored offsets.
+                Vector2 linked = origin + new Vector2(0, -10);
+                foreach (string art in new[] { "1689364072382846", "1829625606037309" })
+                {
+                    JObject template = source[art];
+                    Vector3 offset = Vector(template["position"]);
+                    output.Add(CopyCardArt(template, id + "-" + art, parent, linked + new Vector2(offset.x, offset.y)));
+                }
+                if (card.Portrait != null)
+                    AddCardPortrait(output, source["1215879266689626"], id, parent, linked + new Vector2(212, -11), card.Portrait, 102, 9);
+                AddCardCaption(output, id, parent, linked + new Vector2(93, -7), 160, card.Caption, 11);
+                return;
+            }
+
+            // Card20_00 places a 128 px square portrait under CardSlot/Link_Card at 0.8 scale.
+            if (card.Portrait != null)
+                AddCardPortrait(output, source["1215879266689626"], id, parent, origin + Vector2.right, card.Portrait, 102.4f, 2);
+            AddCardCaption(output, id, parent, origin + new Vector2(0, -41), 120, card.Caption, 3);
+        }
+
+        // Clone only the requested original widget, preserving its pivot, texture coordinates and drawing order.
+        private static JObject CopyCardArt(JObject template, string id, string parent, Vector2 position)
+        {
+            var node = (JObject)template.DeepClone();
+            node["id"] = id;
+            node["parent"] = parent;
+            node["position"] = new JArray(position.x, position.y, (float)template["position"][2]);
+            node["active"] = true;
+            node["enterAnimation"] = null;
+            return node;
+        }
+
+        // Use the existing verified card icon at its native aspect ratio.
+        private static void AddCardPortrait(JArray output, JObject template, string id, string parent, Vector2 position,
+            string portrait, float size, int depth)
+        {
+            JObject node = CopyCardArt(template, id + "-portrait", parent, position);
+            node["scale"] = new JArray(size, size, 1);
+            var widget = (JObject)node["widgets"][0];
+            widget["depth"] = depth;
+            widget["resolved"] = new JObject { { "texture", portrait }, { "uv", new JArray(0, 0, 1, 1) } };
+            output.Add(node);
+        }
+
+        // Keep the known name and level readable until all Card20 attribute fields have a source.
+        private static void AddCardCaption(JArray output, string id, string parent, Vector2 position, int width, string caption, int depth)
+        {
             output.Add(new JObject {
                 { "id", id + "-caption" }, { "parent", parent }, { "name", "CardInventoryLabel" }, { "active", true },
-                { "position", new JArray(position.x, position.y - (hasPortrait ? 30 : 0), -2) },
-                { "scale", hasPortrait ? new JArray(13, 13, 1) : new JArray(17, 17, 1) },
+                { "position", new JArray(position.x, position.y, -2) },
+                { "scale", new JArray(13, 13, 1) },
                 { "rotation", new JArray(0, 0, 0, 1) }, { "scripts", new JArray() },
                 { "widgets", new JArray(new JObject {
                     { "id", id + "-caption" }, { "kind", "UILabel" }, { "enabled", true },
-                    { "depth", depth + 2 }, { "pivot", 4 },
-                    { "color", new JArray(1, 1, 1, 1) }, { "maxLineWidth", width - 8 }, { "text", card.Caption },
+                    { "depth", depth }, { "pivot", 4 },
+                    { "color", new JArray(1, 1, 1, 1) }, { "maxLineWidth", width }, { "text", caption },
                 }) },
             });
         }

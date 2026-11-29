@@ -27,6 +27,7 @@ namespace Kairisei.Recovery
         private long questBattlePoints;
         private readonly List<List<int>> eventQuestGroups = new List<List<int>>();
         private List<int> eventQuestDifficulties;
+        private Action returnFromQuestDifficulties;
         private List<CnSoloPartner> soloPartners;
         private readonly CnSoloPartyDraft soloParty = new CnSoloPartyDraft();
         private CnDeck selectedSoloDeck;
@@ -70,6 +71,9 @@ namespace Kairisei.Recovery
         public string OriginalBonusNotice { get { return bonusNotice; } }
         public bool OriginalCanRetry { get { return entry.CanRetry || localInitializationFailed; } }
         public string OriginalServerAddress { get { return address; } }
+
+        // The native card viewer uses the image origin published by the active login.
+        internal Uri OriginalEnlargedCardUri(long pictureId) => login?.EnlargedCardUri(pictureId);
 
         private void Awake()
         {
@@ -120,11 +124,15 @@ namespace Kairisei.Recovery
                 startupLabel = new GUIStyle(GUI.skin.label) { font = font, fontSize = 18, wordWrap = true, alignment = TextAnchor.MiddleCenter };
                 startupButton = new GUIStyle(GUI.skin.button) { font = font, fontSize = 18 };
             }
-            float scale = Screen.height / 640f;
-            float width = Screen.width / scale;
+            // The download screen uses IMGUI's top-left origin within the same landscape viewport.
+            Rect viewport = OriginalSceneRenderer.LandscapeViewport();
+            float scale = viewport.height / 640f;
+            if (scale <= 0) return;
+            float width = viewport.width / scale;
             Rect panel = new Rect(width * 0.2f, 210, width * 0.6f, 220);
             Matrix4x4 previous = GUI.matrix;
-            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
+            GUI.matrix = Matrix4x4.TRS(new Vector3(viewport.xMin, Screen.height - viewport.yMax, 0),
+                Quaternion.identity, new Vector3(scale, scale, 1));
             GUI.Box(panel, GUIContent.none);
             string message = status;
             if (busy && entry.Step == CnEntryStep.Content && content.TotalBundles > 0)
@@ -582,6 +590,68 @@ namespace Kairisei.Recovery
             }, error => WorkReadFailed(error, ReadDecks)));
         }
 
+        // Home opens the battle-mode chapter list. MainQuestShow can clear pending server stage selection.
+        internal void OpenOriginalMainQuest()
+        {
+            if (busy || login == null || homeState == null || verifiedAddress != address) return;
+            var capacityBlock = homeState.MainQuestCapacityBlock();
+            if (capacityBlock.HasValue)
+            {
+                var block = capacityBlock.Value;
+                originalScene.ShowMainQuestCapacity(block.Kind, block.Count, block.Capacity);
+                return;
+            }
+            if (entryJournal == null || entryJournal.HasPendingBattle)
+            {
+                originalScene.ShowWorkError("请先处理未提交的战斗记录，再读取关卡。", null);
+                return;
+            }
+            if (!originalScene.CanOpenWork()) return;
+
+            CnLogin requestedLogin = login;
+            StartCoroutine(Send("POST", requestedLogin.Api.Route("/MainQuestShow"),
+                CnProtocol.CreateSessionRequest(requestedLogin.SessionKey, null), response =>
+                {
+                    if (login != requestedLogin || verifiedAddress != address) return;
+                    var sections = new List<CnMainQuestSection>();
+                    foreach (CnMainQuestSection section in CnProtocol.ParseMainQuestSections(response))
+                        if (!section.IsReadingOnly) sections.Add(section);
+                    questBattlePoints = homeState.Bp;
+                    returnFromQuestDifficulties = null;
+                    ClearSoloFormation();
+                    ShowMainQuestSections(sections, 0);
+                }, error => WorkReadFailed(error, OpenOriginalMainQuest)));
+        }
+
+        // A locked chapter stays on the same page and uses its server-provided requirement.
+        private void ShowMainQuestSections(IReadOnlyList<CnMainQuestSection> sections, int first)
+        {
+            originalScene.OpenMainQuestSections(sections, first, (section, openedAt) =>
+            {
+                if (busy) return;
+                if (section.Locked != 0)
+                {
+                    originalScene.ShowMainQuestLock(section.Unlock);
+                    return;
+                }
+                ShowMainQuestGroups(section, 0, () => ShowMainQuestSections(sections, openedAt));
+            }, () => originalScene.Show("Home"));
+        }
+
+        // Returning from difficulty selection restores the group list and its position.
+        private void ShowMainQuestGroups(CnMainQuestSection section, int first, Action back)
+        {
+            originalScene.OpenMainQuestGroups(section.Groups, first, (group, openedAt) =>
+            {
+                if (busy || group.Difficulties.Count == 0) return;
+                quests = new List<CnQuest>(group.Difficulties);
+                eventQuestDifficulties = new List<int>(quests.Count);
+                for (int index = 0; index < quests.Count; index++) eventQuestDifficulties.Add(index);
+                returnFromQuestDifficulties = () => ShowMainQuestGroups(section, openedAt, back);
+                ShowEventDifficulties();
+            }, back);
+        }
+
         // The Home menu opens the original event list after the matching scene pack is available.
         public void OpenOriginalQuests()
         {
@@ -609,6 +679,96 @@ namespace Kairisei.Recovery
                 BindEventQuestGroups();
                 ShowEventGroups();
             }, error => WorkReadFailed(error, ReadQuests)));
+        }
+
+        // The archive is a read-only catalog request, independent of the current event publication.
+        public void OpenOriginalPastQuests()
+        {
+            if (busy || login == null || homeState == null || verifiedAddress != address || !originalScene.CanOpenWork()) return;
+            if (entryJournal == null || entryJournal.HasPendingBattle)
+            {
+                originalScene.ShowWorkError("请先处理未提交的战斗记录，再读取关卡。", null);
+                return;
+            }
+
+            CnLogin requestedLogin = login;
+            StartCoroutine(Send("POST", requestedLogin.Api.Route("/TeamBattlePastBossShow"),
+                CnProtocol.CreateSessionRequest(requestedLogin.SessionKey, null), response =>
+                {
+                    List<CnPastQuestGroup> groups = CnProtocol.ParsePastQuestGroups(response);
+                    questBattlePoints = homeState.Bp;
+                    ClearSoloFormation();
+                    status = "已读取往期副本。";
+                    ShowPastQuestGroups(groups, CnPastQuestFilter.All, 0);
+                }, error => WorkReadFailed(error, OpenOriginalPastQuests)));
+        }
+
+        private CnHomeState unresolvedCardExpansion;
+
+        // The right button opens the PC quote. A lost result can only be reconciled by reading Home again.
+        internal void OpenCardCapacityPurchase()
+        {
+            if (busy || login == null || verifiedAddress != address || homeState == null) return;
+            if (unresolvedCardExpansion == homeState)
+            {
+                originalScene.ShowWorkError("上次扩容结果未确认。请刷新主页后核对容量。", ReadHome);
+                return;
+            }
+            if (entryJournal == null || entryJournal.HasPendingBattle) return;
+            if (CnProtocol.TryQuoteCardExpansion(homeState, out long capacity, out long balance))
+                originalScene.ShowCardCapacityPurchase(capacity, balance, () => SubmitCardCapacityPurchase(capacity, balance));
+        }
+
+        // Recheck the quote at confirmation. Never automatically send a second CoinUse when a result is uncertain.
+        private void SubmitCardCapacityPurchase(long quotedCapacity, long quotedBalance)
+        {
+            if (busy || login == null || homeState == null || unresolvedCardExpansion == homeState ||
+                verifiedAddress != address || entryJournal == null || entryJournal.HasPendingBattle) return;
+            if (!CnProtocol.TryQuoteCardExpansion(homeState, out long capacity, out long balance) ||
+                capacity != quotedCapacity || balance != quotedBalance || balance < CnProtocol.CardExpansionPrice)
+            {
+                OpenCardCapacityPurchase();
+                return;
+            }
+            var requestedLogin = login;
+            var requestedHome = homeState;
+            StartCoroutine(Send("POST", requestedLogin.Api.Route("/CoinUse"), CnProtocol.CreateCardExpansionRequest(requestedLogin.SessionKey),
+                response =>
+                {
+                    if (login != requestedLogin || homeState != requestedHome) return;
+                    long maximum = CnProtocol.ApplyCardExpansion(requestedHome, capacity, response);
+                    originalScene.ShowCardCapacityResult(maximum);
+                }, error =>
+                {
+                    if (login != requestedLogin || homeState != requestedHome) return;
+                    if ((error is CnProtocolException failure && failure.Code == -3208) ||
+                        (error is CnTransportException transport && transport.HttpStatus == 401)) { EntryFailed(error); return; }
+                    // A malformed or lost receipt can follow a committed charge. Offer only a read to reconcile it.
+                    if (!(error is CnProtocolException))
+                    {
+                        unresolvedCardExpansion = requestedHome;
+                        originalScene.ShowWorkError("扩容结果未确认。请刷新主页后核对容量。", ReadHome);
+                    }
+                    else originalScene.ShowWorkError(error.Message, null);
+                }));
+        }
+
+        // Keep the selected archive tab and its scroll position when returning from difficulties.
+        private void ShowPastQuestGroups(List<CnPastQuestGroup> groups, CnPastQuestFilter filter, int first, CnPastQuestGroup selected = null)
+        {
+            originalScene.OpenPastQuestGroups(groups, filter, first, (group, selectedFilter, openedAt) =>
+            {
+                if (busy) return;
+                quests = group.Difficulties;
+                eventQuestDifficulties = new List<int>(quests.Count);
+                for (int index = 0; index < quests.Count; index++) eventQuestDifficulties.Add(index);
+                returnFromQuestDifficulties = () => ShowPastQuestGroups(groups, selectedFilter, openedAt, group);
+                ShowEventDifficulties();
+            }, () =>
+            {
+                returnFromQuestDifficulties = null;
+                originalScene.Show("Home");
+            }, selected);
         }
 
         // Keep event categories distinct even when the server reuses a group ID.
@@ -647,12 +807,14 @@ namespace Kairisei.Recovery
             }, index =>
             {
                 eventQuestDifficulties = eventQuestGroups[index];
+                returnFromQuestDifficulties = ShowEventGroups;
                 ShowEventDifficulties();
             }, () => originalScene.Show("Home"));
         }
 
         private void ShowEventDifficulties()
         {
+            CnQuest first = eventQuestDifficulties.Count == 0 ? null : quests[eventQuestDifficulties[0]];
             originalScene.OpenWorkPicker("QuestDifficulties", eventQuestDifficulties.Count, index =>
             {
                 CnQuest quest = quests[eventQuestDifficulties[index]];
@@ -666,7 +828,8 @@ namespace Kairisei.Recovery
                 if (busy) return;
                 questIndex = eventQuestDifficulties[index];
                 ReadSoloPartners();
-            }, () => { if (!busy) ShowEventGroups(); });
+            }, () => { if (!busy) returnFromQuestDifficulties?.Invoke(); },
+                archivePreview: first?.Category == "往期副本" ? first : null);
         }
 
         // Apply the exact borrowed deck identity from the server list.

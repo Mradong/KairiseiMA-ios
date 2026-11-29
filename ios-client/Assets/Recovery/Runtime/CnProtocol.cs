@@ -66,6 +66,15 @@ namespace Kairisei.Recovery
         public string SessionKey { get; internal set; }
         public ServerEndpoint Api { get; internal set; }
         public Uri VersionUrl { get; internal set; }
+        internal Uri ImageUrl { get; set; }
+
+        // Use the selected card's picture ID in the native CDN path, without forwarding account state.
+        internal Uri EnlargedCardUri(long pictureId)
+        {
+            if (ImageUrl == null || pictureId <= 0 || pictureId > 99999999) return null;
+            string name = "chr51_" + pictureId.ToString("D8", System.Globalization.CultureInfo.InvariantCulture);
+            return new Uri(ImageUrl, "chr51/" + name + ".png");
+        }
     }
 
     public sealed class CnConnectState
@@ -80,6 +89,26 @@ namespace Kairisei.Recovery
         public string Name { get; internal set; }
         public int ArthurType { get; internal set; }
     }
+
+    // FEATURE_TYPE values identify the account bits in notification.unlock_feature_flag.
+    internal enum CnHomeFeature
+    {
+        EventQuest = 14,
+        CardDeck = 15,
+        Mission = 27,
+        Arena = 28
+    }
+
+    // Represents a published HomeShow objective. Completed claims are handled separately from guidance.
+    public sealed class CnHomeObjective
+    {
+        public long Id { get; internal set; }
+        public string Title { get; internal set; }
+        public string Description { get; internal set; }
+    }
+
+    // Inventory categories used by the PC main-quest admission check.
+    internal enum CnInventoryKind { Card, Sphere, Buddy }
 
     public sealed class CnHomeState
     {
@@ -96,6 +125,35 @@ namespace Kairisei.Recovery
         public string BonusNotice { get; internal set; }
         public long? BackgroundId { get; internal set; }
         public long? NaviType { get; internal set; }
+        public long? CardCount { get; internal set; }
+        public long? CardCapacity { get; internal set; }
+        internal long? SphereCount { get; set; }
+        internal long? SphereCapacity { get; set; }
+        internal long? BuddyCount { get; set; }
+        internal long? BuddyCapacity { get; set; }
+        public long? BossCoinCount { get; internal set; }
+        public long? ArenaPoints { get; internal set; }
+        public bool MissionRewardReady { get; internal set; }
+        public CnHomeObjective CurrentObjective { get; internal set; }
+        internal long? UnlockedFeatures { get; set; }
+
+        // Older replies omit the feature mask. Only a known bit can establish an account lock.
+        internal bool IsFeatureLocked(CnHomeFeature feature)
+        {
+            return UnlockedFeatures.HasValue && (UnlockedFeatures.Value & (1L << (int)feature)) == 0;
+        }
+        // PC stops on the first known full inventory, including an exact-capacity match.
+        internal (CnInventoryKind Kind, long Count, long Capacity)? MainQuestCapacityBlock()
+        {
+            if (CardCount.HasValue && CardCapacity.HasValue && CardCount.Value >= CardCapacity.Value)
+                return (CnInventoryKind.Card, CardCount.Value, CardCapacity.Value);
+            if (SphereCount.HasValue && SphereCapacity.HasValue && SphereCount.Value >= SphereCapacity.Value)
+                return (CnInventoryKind.Sphere, SphereCount.Value, SphereCapacity.Value);
+            if (BuddyCount.HasValue && BuddyCapacity.HasValue && BuddyCount.Value >= BuddyCapacity.Value)
+                return (CnInventoryKind.Buddy, BuddyCount.Value, BuddyCapacity.Value);
+            return null;
+        }
+
         public JObject Wire { get; internal set; }
     }
 
@@ -114,11 +172,53 @@ namespace Kairisei.Recovery
         public long BossId { get; internal set; }
         public string Difficulty { get; internal set; }
         public long BpCost { get; internal set; }
+        internal long PreviewPictureId { get; set; }
         public long State { get; internal set; }
         public long Locked { get; internal set; }
         public string Category { get; internal set; }
         public CnSoloEntryRules EntryRules { get; internal set; }
         public JObject Wire { get; internal set; }
+    }
+
+    // One authored chapter, with the original lock requirements retained for the chapter dialog.
+    internal sealed class CnMainQuestSection
+    {
+        internal long Id { get; set; }
+        internal string Title { get; set; }
+        internal long BackgroundId { get; set; }
+        internal long IconId { get; set; }
+        internal long Locked { get; set; }
+        internal JObject Unlock { get; set; }
+        internal IReadOnlyList<CnMainQuestGroup> Groups { get; set; }
+        internal bool IsReadingOnly { get; set; }
+    }
+
+    // Group progress and stories share the same authored row as the battle difficulties.
+    internal sealed class CnMainQuestGroup
+    {
+        internal long Id { get; set; }
+        internal string Name { get; set; }
+        internal long PortraitId { get; set; }
+        internal long? Completed { get; set; }
+        internal long? Total { get; set; }
+        internal IReadOnlyList<CnQuest> Difficulties { get; set; }
+        internal JArray Stories { get; set; }
+    }
+
+    // Match the order of the four original TeamSlStPastBoss tabs.
+    internal enum CnPastQuestFilter { All, HasCrystalReward, HasCardReward, CanKasirie }
+
+    public sealed class CnPastQuestGroup
+    {
+        public string Name { get; internal set; }
+        public long Period { get; internal set; }
+        public string PeriodName { get; internal set; }
+        public long RewardCardId { get; internal set; }
+        public List<CnQuest> Difficulties { get; internal set; }
+        internal bool HasCardReward { get; set; }
+        internal bool CanKasirie { get; set; }
+        internal IReadOnlyList<int> EvolutionCardIds { get; set; }
+        internal int? SearchCardId { get; set; }
     }
 
     public sealed class CnSoloBattleStart
@@ -264,12 +364,12 @@ namespace Kairisei.Recovery
         private readonly bool alchemist, onlyOwnDecks;
         public bool AllowsSolo { get; private set; }
 
-        // Follow the service: the first entry-limit row is authoritative, with ordinary slots as the default.
-        internal CnSoloEntryRules(long stageType, JObject boss)
+        // Both directory wire formats share the same first entry-limit row and ordinary slot defaults.
+        internal CnSoloEntryRules(long stageType, JObject boss, bool namedFields = false)
         {
             alchemist = stageType == 19 || stageType == 20;
-            onlyOwnDecks = ReadRule(boss, "1", 0, Int32.MaxValue) != 0;
-            AllowsSolo = ReadRule(boss, "24", 0, Int32.MaxValue) != 3;
+            onlyOwnDecks = ReadRule(boss, namedFields ? "is_only_my_deck" : "1", 0, Int32.MaxValue) != 0;
+            AllowsSolo = ReadRule(boss, namedFields ? "start_rule" : "24", 0, Int32.MaxValue) != 3;
             JToken limits = boss["entry_limit"];
             if (limits == null || limits.Type == JTokenType.Null) return;
             var rows = limits as JArray;
@@ -595,7 +695,14 @@ namespace Kairisei.Recovery
             if (!Uri.TryCreate(RequiredString(response, "version_url"), UriKind.Absolute, out version) ||
                 !SameOrigin(version, requestedServer.BaseUri) || !String.IsNullOrEmpty(version.UserInfo))
                 throw new FormatException("服务器资源清单地址无效或与连接地址不同。");
-            return new CnLogin { UserId = user.Value<long>(), SessionKey = session, Api = api, VersionUrl = version };
+            // Older servers can omit the optional image namespace. CDN origins are independent of the account API.
+            string imageAddress = response["res_img_url"]?.Type == JTokenType.String ? (string)response["res_img_url"] : null;
+            Uri image = null;
+            if (Uri.TryCreate(imageAddress, UriKind.Absolute, out Uri proposed) &&
+                (proposed.Scheme == Uri.UriSchemeHttps || SameOrigin(proposed, api.BaseUri)) &&
+                proposed.UserInfo.Length == 0 && proposed.Query.Length == 0 && proposed.Fragment.Length == 0)
+                image = new Uri(proposed.AbsoluteUri.TrimEnd('/') + "/");
+            return new CnLogin { UserId = user.Value<long>(), SessionKey = session, Api = api, VersionUrl = version, ImageUrl = image };
         }
 
         public static CnEnvelope ParseEnvelope(string content)
@@ -625,9 +732,12 @@ namespace Kairisei.Recovery
             return new CnConnectState { UserCreated = created.Value<long>() == 1, TutorialFlag = tutorial.Value<long>() };
         }
 
+        // Home has inventory counts in the method payload and account gates in the common notification.
         public static CnHomeState ParseHome(string content, long expectedUserId)
         {
-            JObject payload = ParseEnvelope(content).Payload as JObject;
+            CnEnvelope envelope = ParseEnvelope(content);
+            JObject payload = envelope.Payload as JObject;
+            JObject notification = (envelope.Common["notification"] as JArray)?.First as JObject;
             JObject user = payload == null ? null : payload["user"] as JObject;
             if (user == null) throw new FormatException("主页响应缺少角色信息。");
             long id = RequiredInteger(user, "userid");
@@ -638,8 +748,44 @@ namespace Kairisei.Recovery
                 Bp = RequiredInteger(user, "bp"), BpMax = RequiredInteger(user, "bp_max"),
                 Gold = RequiredInteger(user, "gold"), ServerTime = RequiredInteger(payload, "server_time"),
                 BonusNotice = DescribeHomeBonuses(payload), BackgroundId = OptionalNonNegativeInteger(payload, "background"),
-                NaviType = OptionalNonNegativeInteger(user, "navi_type"), Wire = (JObject)payload.DeepClone()
+                NaviType = OptionalNonNegativeInteger(user, "navi_type"), Wire = (JObject)payload.DeepClone(),
+                CardCount = OptionalNonNegativeInteger(user, "card_num"),
+                CardCapacity = OptionalNonNegativeInteger(user, "card_max"),
+                SphereCount = OptionalNonNegativeInteger(user, "sphr_num"),
+                SphereCapacity = OptionalNonNegativeInteger(user, "sphr_max"),
+                BuddyCount = OptionalNonNegativeInteger(user, "buddy_num"),
+                BuddyCapacity = OptionalNonNegativeInteger(user, "buddy_max"),
+                BossCoinCount = OptionalNonNegativeInteger(payload, "bosscoin_num"),
+                ArenaPoints = OptionalNonNegativeInteger(payload, "pvp_point"),
+                UnlockedFeatures = notification == null ? null : OptionalNonNegativeInteger(notification, "unlock_feature_flag"),
+                MissionRewardReady = notification != null && OptionalNonNegativeInteger(notification, "mission_clear_receive") > 0,
+                CurrentObjective = ReadHomeObjective(payload)
             };
+        }
+
+        // Prefer the running objective, falling back to the newly published objective on first entry.
+        private static CnHomeObjective ReadHomeObjective(JObject payload)
+        {
+            if (!(payload["quests"] is JArray groups)) return null;
+            foreach (string state in new[] { "now_quest", "new_quest" })
+            {
+                foreach (JToken item in groups)
+                {
+                    if (!((item as JObject)?[state] is JArray quests)) continue;
+                    foreach (JToken quest in quests)
+                    {
+                        // JSON 整数超出 Int64 时由读取器保留为 BigInteger，跳过该条仍可显示后续目标。
+                        if (!(quest is JObject data) || !((data["questid"] as JValue)?.Value is long id) ||
+                            id <= 0 || data["title"]?.Type != JTokenType.String)
+                            continue;
+                        string title = (string)data["title"];
+                        if (String.IsNullOrWhiteSpace(title)) continue;
+                        return new CnHomeObjective { Id = id, Title = title,
+                            Description = data["description"]?.Type == JTokenType.String ? (string)data["description"] : null };
+                    }
+                }
+            }
+            return null;
         }
 
         private static long? OptionalNonNegativeInteger(JObject source, string key)
@@ -678,16 +824,227 @@ namespace Kairisei.Recovery
                     string groupName = FieldString(group, "4");
                     foreach (JToken item in (JArray)group["10"])
                     {
-                        JObject boss = item as JObject;
-                        if (boss == null) throw new FormatException("关卡格式无效。");
-                        result.Add(new CnQuest { GroupId = id, GroupName = groupName, BossId = RequiredInteger(boss, "0"),
-                            Difficulty = FieldString(boss, "4"), BpCost = RequiredInteger(boss, "5"), State = RequiredInteger(boss, "10"),
-                            Locked = RequiredInteger(boss, "26"), Category = names[category], EntryRules = new CnSoloEntryRules(stageType, boss),
-                            Wire = (JObject)boss.DeepClone() });
+                        result.Add(ParseQuestDifficulty(item, id, groupName, stageType, names[category]));
                     }
                 }
             }
             return result;
+        }
+
+        // MainQuestShow uses a named chapter tree. Keep publication order, including empty groups and locked chapters.
+        internal static IReadOnlyList<CnMainQuestSection> ParseMainQuestSections(string content)
+        {
+            JObject payload = ParseEnvelope(content).Payload as JObject;
+            if (!(payload?["sections"] is JArray sections)) throw new FormatException("主线任务响应缺少章节目录。");
+            var result = new List<CnMainQuestSection>(sections.Count);
+            foreach (JToken token in sections)
+            {
+                if (!(token is JObject section) || !(section["boss_groups"] is JArray groups))
+                    throw new FormatException("主线任务章节格式无效。");
+                var entries = new List<CnMainQuestGroup>(groups.Count);
+                bool hasBattle = false, hasStory = false;
+                foreach (JToken value in groups)
+                {
+                    CnMainQuestGroup group = ParseMainQuestGroup(value);
+                    entries.Add(group);
+                    hasBattle |= group.Difficulties.Count > 0;
+                    hasStory |= group.Stories.Count > 0;
+                }
+                result.Add(new CnMainQuestSection {
+                    Id = RequiredInteger(section, "sectionid"), Title = RequiredString(section, "title"),
+                    BackgroundId = RequiredInteger(section, "bg_pictid"), IconId = RequiredInteger(section, "icon_pictid"),
+                    Locked = RequiredInteger(section, "is_lock"), Unlock = (JObject)section["unlock"]?.DeepClone(),
+                    Groups = entries.AsReadOnly(), IsReadingOnly = !hasBattle && hasStory
+                });
+            }
+            return result.AsReadOnly();
+        }
+
+        // Reuse the solo difficulty projection while retaining the named fields needed by the main-quest UI.
+        private static CnMainQuestGroup ParseMainQuestGroup(JToken value)
+        {
+            if (!(value is JObject group) || !(group["bosses"] is JArray bosses) || !(group["stories"] is JArray stories))
+                throw new FormatException("主线任务分组格式无效。");
+            long id = RequiredInteger(group, "boss_groupid");
+            long stageType = RequiredInteger(group, "stage_type");
+            string name = RequiredString(group, "name");
+            var difficulties = new List<CnQuest>(bosses.Count);
+            foreach (JToken boss in bosses)
+                difficulties.Add(ParseQuestDifficulty(boss, id, name, stageType, "主线任务", true));
+            return new CnMainQuestGroup {
+                Id = id, Name = name, PortraitId = RequiredInteger(group, "pictid"),
+                Completed = OptionalNonNegativeInteger(group, "main_quest_achievement_num"),
+                Total = OptionalNonNegativeInteger(group, "main_quest_achievement_max"),
+                Difficulties = difficulties.AsReadOnly(), Stories = (JArray)stories.DeepClone()
+            };
+        }
+
+        internal const long CardExpansionAmount = 5;
+        internal const long CardExpansionPrice = 40;
+
+        // The PC capacity dialog uses the first Card option; the ceiling is base 100 plus the server allowance.
+        internal static bool TryQuoteCardExpansion(CnHomeState home, out long capacity, out long balance)
+        {
+            capacity = home?.CardCapacity ?? 0;
+            balance = 0;
+            if (capacity <= 0 || !(home.Wire?["user"] is JObject user)) return false;
+            long? limit = OptionalNonNegativeInteger(user, "card_extend_limit");
+            long? paid = OptionalNonNegativeInteger(user, "coin");
+            long? free = OptionalNonNegativeInteger(user, "coin_free");
+            if (!limit.HasValue || limit.Value > Int64.MaxValue - 100 || capacity > limit.Value + 100 - CardExpansionAmount ||
+                !paid.HasValue || !free.HasValue || paid.Value > Int64.MaxValue - free.Value) return false;
+            balance = paid.Value + free.Value;
+            return true;
+        }
+
+        // Type 2, option 0 is the exact PC request for expansion opened from a full card inventory.
+        internal static string CreateCardExpansionRequest(string session)
+        {
+            return CreateSessionRequest(session, new JObject { { "type", 2 }, { "param", 0 } });
+        }
+
+        // Validate the receipt before applying the inventory and wallet fields from the authoritative response.
+        internal static long ApplyCardExpansion(CnHomeState home, long previousCapacity, string response)
+        {
+            if (!(ParseEnvelope(response).Payload is JObject method) || RequiredInteger(method, "type") != 2 ||
+                !(method["user"] is JObject user) || RequiredInteger(user, "userid") != home.UserId ||
+                !(home.Wire["user"] is JObject previous))
+                throw new FormatException("扩容回包与当前角色不一致。");
+
+            long maximum = RequiredInteger(user, "card_max");
+            long count = RequiredInteger(user, "card_num");
+            long coin = RequiredInteger(user, "coin");
+            long free = RequiredInteger(user, "coin_free");
+            if (maximum < previousCapacity || maximum - previousCapacity < CardExpansionAmount || count < 0 ||
+                coin < 0 || free < 0 || coin > Int64.MaxValue - free)
+                throw new FormatException("服务器未返回有效的扩容结果。");
+
+            home.CardCapacity = maximum;
+            home.CardCount = count;
+            previous["card_max"] = maximum;
+            previous["card_num"] = count;
+            previous["coin"] = coin;
+            previous["coin_free"] = free;
+            return maximum;
+        }
+
+        // TeamBattlePastBossShow has its own group and difficulty fields. Preserve publication order and account clear state.
+        public static List<CnPastQuestGroup> ParsePastQuestGroups(string content)
+        {
+            JObject payload = ParseEnvelope(content).Payload as JObject;
+            if (!(payload?["0"] is JArray groups)) throw new FormatException("往期副本响应缺少目录。");
+
+            var result = new List<CnPastQuestGroup>();
+            var seen = new HashSet<long>();
+            foreach (JToken token in groups)
+            {
+                if (!(token is JObject group) || !(group["13"] is JArray bosses) || bosses.Count == 0)
+                    throw new FormatException("往期副本分组格式无效。");
+
+                long id = RequiredInteger(group, "0");
+                long period = RequiredInteger(group, "5");
+                if (id <= 0 || period <= 0 || !seen.Add(id)) throw new FormatException("往期副本分组编号或期数无效。");
+                string name = RequiredString(group, "4");
+                var difficulties = new List<CnQuest>(bosses.Count);
+                long stageType = OptionalNonNegativeInteger(group, "1") ?? 0;
+                foreach (JToken boss in bosses)
+                    difficulties.Add(ParseQuestDifficulty(boss, id, name, stageType, "往期副本"));
+
+                int[] rewardCards = ReadPastQuestCards(group["7"]);
+                int[] evolutionCards = ReadPastQuestCards(group["8"]);
+                int? rewardCard = rewardCards.Length == 0 ? (int?)null : rewardCards[0];
+                result.Add(new CnPastQuestGroup
+                {
+                    Name = name, Period = period, PeriodName = RequiredString(group, "6"),
+                    RewardCardId = Math.Max(0, rewardCard.GetValueOrDefault()), Difficulties = difficulties,
+                    // PC tests the sign bit of cards[0] and only checks evo_cards inside the nonempty cards branch.
+                    SearchCardId = rewardCard & Int32.MaxValue,
+                    HasCardReward = rewardCard.HasValue && rewardCard.Value >= 0,
+                    CanKasirie = rewardCard.HasValue && evolutionCards.Length > 0 && evolutionCards[0] != 0,
+                    EvolutionCardIds = OrderPastQuestEvolutionCards(evolutionCards)
+                });
+            }
+            return result;
+        }
+
+        // Validate every signed Int32 on the wire. The first value can carry a filter sentinel.
+        private static int[] ReadPastQuestCards(JToken field)
+        {
+            if (field == null || field.Type == JTokenType.Null) return Array.Empty<int>();
+            if (!(field is JArray cards)) throw new FormatException("往期副本奖励卡列表无效。");
+            var result = new int[cards.Count];
+            for (int index = 0; index < cards.Count; index++)
+            {
+                if (!(cards[index] is JValue value) || value.Type != JTokenType.Integer ||
+                    !(value.Value is long id) || id < int.MinValue || id > int.MaxValue)
+                    throw new FormatException("往期副本奖励卡编号无效。");
+                result[index] = (int)id;
+            }
+            return result;
+        }
+
+        // The original material window lists negative entries first and skips zero. Keep order within each sign.
+        private static IReadOnlyList<int> OrderPastQuestEvolutionCards(int[] cards)
+        {
+            var ordered = new List<int>(cards.Length);
+            foreach (int card in cards)
+                if (card < 0) ordered.Add(card);
+            foreach (int card in cards)
+                if (card > 0) ordered.Add(card);
+            return ordered;
+        }
+
+        // Preserve publication order and evaluate the first-clear reward from the current account's difficulty states.
+        internal static IReadOnlyList<CnPastQuestGroup> FilterPastQuestGroups(IReadOnlyList<CnPastQuestGroup> groups, CnPastQuestFilter filter)
+        {
+            switch (filter)
+            {
+                case CnPastQuestFilter.All: return groups;
+                case CnPastQuestFilter.HasCrystalReward: return SelectPastQuestGroups(groups, group => group.Difficulties.Exists(quest => quest.State != 2));
+                case CnPastQuestFilter.HasCardReward: return SelectPastQuestGroups(groups, group => group.HasCardReward);
+                case CnPastQuestFilter.CanKasirie: return SelectPastQuestGroups(groups, group => group.CanKasirie);
+                default: throw new ArgumentOutOfRangeException(nameof(filter));
+            }
+        }
+
+        // Match the PC archive search on period and on the first card's native attribute and role.
+        internal static List<CnPastQuestGroup> SearchPastQuestGroups(IReadOnlyList<CnPastQuestGroup> groups, JObject cardTraits,
+            string period, int attribute, int role)
+        {
+            return SelectPastQuestGroups(groups, group =>
+            {
+                if (!group.SearchCardId.HasValue || (!String.IsNullOrEmpty(period) && group.PeriodName != period)) return false;
+                if (attribute < 0 && role < 0) return true;
+                int? traits = (int?)cardTraits[group.SearchCardId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+                return traits.HasValue && (attribute < 0 || traits.Value / 8 == attribute) &&
+                    (role < 0 || traits.Value % 8 == role);
+            });
+        }
+
+        // Keep the source catalog intact when changing tabs.
+        private static List<CnPastQuestGroup> SelectPastQuestGroups(IReadOnlyList<CnPastQuestGroup> groups, Predicate<CnPastQuestGroup> matches)
+        {
+            var result = new List<CnPastQuestGroup>();
+            foreach (CnPastQuestGroup group in groups)
+                if (matches(group)) result.Add(group);
+            return result;
+        }
+
+        // Solo, historical and main-quest difficulties carry the same battle flags and account state.
+        private static CnQuest ParseQuestDifficulty(JToken item, long groupId, string groupName, long stageType, string category,
+            bool namedFields = false)
+        {
+            if (!(item is JObject boss)) throw new FormatException("关卡格式无效。");
+            return new CnQuest {
+                GroupId = groupId, GroupName = groupName, BossId = RequiredInteger(boss, namedFields ? "bossid" : "0"),
+                Difficulty = FieldString(boss, namedFields ? "difficulty" : "4"),
+                BpCost = RequiredInteger(boss, namedFields ? "bp_use" : "5"),
+                PreviewPictureId = category == "往期副本" ? OptionalNonNegativeInteger(boss, "9") ?? 0 : 0,
+                State = RequiredInteger(boss, namedFields ? "state" : "10"),
+                Locked = RequiredInteger(boss, namedFields ? "is_lock" : "26"),
+                Category = category, EntryRules = new CnSoloEntryRules(stageType, boss, namedFields),
+                Wire = (JObject)boss.DeepClone()
+            };
         }
 
         public static string CreateSoloBattleStartRequest(string sessionKey, long bossId, int arthurType, int deckIndex, JArray partnerDecks)

@@ -79,7 +79,7 @@
   },
   "clips": {
     "Cmn_Pop_In_00": {
-      "source": "recovered-unity/ExportedProject/Assets/AnimationClip/Cmn_Pop_In_00.anim",
+      "source": "test-output/pc-ui-callback-pass2-export-lyd/ExportedProject/Assets/AnimationClip/Cmn_Pop_In_00.anim",
       "sha256": "a16ba84a8a818d71d4cd39bb2d0cef1339bae0da222fcd14a757c424332dfb70",
       "duration": 0.23333333,
       "loop": false,
@@ -1215,6 +1215,556 @@
             [
               0.16666667,
               1,
+              0,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    "Cmn_Pop_Out_00": {
+      "source": "test-output/pc-ui-callback-pass2-export-lyd/ExportedProject/Assets/AnimationClip/Cmn_Pop_Out_00.anim",
+      "sha256": "2f9f5c7d5506a2cc0b0f13d5107fbec0ac0d63c59e20729ce59c8cea82b6b618",
+      "duration": 0.26666668,
+      "loop": false,
+      "tracks": [
+        {
+          "property": "scale",
+          "path": "Anm_Scale",
+          "keys": [
+            [
+              0,
+              1,
+              1,
+              1,
+              -1.8749999,
+              -1.8749999,
+              0,
+              -1.8749999,
+              -1.8749999,
+              0
+            ],
+            [
+              0.26666668,
+              0.5,
+              0.5,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "property": "alpha",
+          "path": "Anm_Fade",
+          "keys": [
+            [
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0.033333335,
+              1,
+              0,
+              0
+            ],
+            [
+              0.26666668,
+              0,
+              0,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    "TeamSlSt_Chr_In_00": {
+      "source": "test-output/order06-09-resource-cohort/export-expanded/ExportedProject/Assets/AnimationClip/TeamSlSt_Chr_In_00.anim",
+      "sha256": "5aaea840c2cd9ce97473e02128061179b2d020c1644dbcd679fd60d1d406194e",
+      "duration": 0.6666667,
+      "loop": false,
+      "tracks": [
+        {
+          "property": "position",
+          "path": "",
+          "keys": [
+            [
+              0,
+              -1000,
+              0,
+              0,
+              29999.998,
+              0,
+              0,
+              29999.998,
+              0,
+              0
+            ],
+            [
+              0.033333335,
+              0,
+              0,
+              0,
+              14999.999,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0.6666667,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "property": "alpha",
+          "path": "Anm_FrontChr",
+          "keys": [
+            [
+              0,
+              0,
+              0,
+              1.5
+            ],
+            [
+              0.6666667,
+              1,
+              1.5,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    "CardInfo_Fade_In_00_0": {
+      "source": "test-output/order06-09-resource-cohort/export-with-cardinfo/ExportedProject/Assets/AnimationClip/CardInfo_Fade_In_00_0.anim",
+      "sha256": "4b871f750551687d3192b53dcca3d383166d3e45978c0918632f832a487bf261",
+      "duration": 0.6666667,
+      "loop": false,
+      "tracks": [
+        {
+          "property": "position",
+          "path": "Anm_Card",
+          "keys": [
+            [
+              0,
+              -1500,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0.23333333,
+              -1500,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0.26666668,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0.6666667,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "property": "alpha",
+          "path": "Anm_Black",
+          "keys": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0.23333333,
+              1,
+              0,
+              0
+            ],
+            [
+              0.26666668,
+              1,
+              0,
+              0
+            ],
+            [
+              0.6666667,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "property": "alpha",
+          "path": "Anm_Card",
+          "keys": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0.23333335,
+              0,
+              0,
+              0
+            ],
+            [
+              0.26666668,
+              1,
+              0,
+              0
+            ],
+            [
+              0.6666667,
+              1,
+              0,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    "CardInfo_Fade_Out_00_0": {
+      "source": "test-output/order06-09-resource-cohort/export-with-cardinfo/ExportedProject/Assets/AnimationClip/CardInfo_Fade_Out_00_0.anim",
+      "sha256": "1dd47d96c4e79a7c10fa03f4619120d66212d6aa236a9a06181af1417e9a33e9",
+      "duration": 0.5,
+      "loop": false,
+      "tracks": [
+        {
+          "property": "position",
+          "path": "Anm_Card",
+          "keys": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0.23333335,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0.33333334,
+              -1500,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0.5,
+              -1500,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "property": "alpha",
+          "path": "Anm_Black",
+          "keys": [
+            [
+              0,
+              0,
+              5,
+              5
+            ],
+            [
+              0.2,
+              1,
+              0,
+              0
+            ],
+            [
+              0.33333334,
+              1,
+              0,
+              0
+            ],
+            [
+              0.5,
+              0,
+              -6.0000005,
+              -6.0000005
+            ]
+          ]
+        },
+        {
+          "property": "alpha",
+          "path": "Anm_Card",
+          "keys": [
+            [
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0.16666667,
+              1,
+              -15.000001,
+              -15.000001
+            ],
+            [
+              0.2,
+              0,
+              -15.000001,
+              -15.000001
+            ],
+            [
+              0.33333334,
+              0,
+              0,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    "Cmn_Fade_In_00_1": {
+      "source": "test-output/order06-09-resource-cohort/export-with-cardinfo/ExportedProject/Assets/AnimationClip/Cmn_Fade_In_00_1.anim",
+      "sha256": "db18644a81e87494d2eeeb044e442f6ebada252ef155b0527bfd34aaf5ab619b",
+      "duration": 0.16666666,
+      "loop": false,
+      "tracks": [
+        {
+          "property": "alpha",
+          "path": "",
+          "keys": [
+            [
+              0,
+              0,
+              0,
+              6.0000005
+            ],
+            [
+              0.16666666,
+              1,
+              0,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    "Cmn_Fade_Out_00_1": {
+      "source": "test-output/order06-09-resource-cohort/export-with-cardinfo/ExportedProject/Assets/AnimationClip/Cmn_Fade_Out_00_1.anim",
+      "sha256": "34cf58555db3bf1e97c54f26e5f90aeafdab8c077d45202af2dfd192bdefbdd3",
+      "duration": 0.16666666,
+      "loop": false,
+      "tracks": [
+        {
+          "property": "alpha",
+          "path": "",
+          "keys": [
+            [
+              0,
+              1,
+              0,
+              -6.0000005
+            ],
+            [
+              0.16666666,
+              0,
+              0,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    "Cmn_Std_In02_00_9": {
+      "source": "test-output/order06-09-resource-cohort/export-with-cardinfo/ExportedProject/Assets/AnimationClip/Cmn_Std_In02_00_9.anim",
+      "sha256": "556d16467244d0267c224e43418192cf1b97d19cca2d43384faf34b85d1a03bc",
+      "duration": 0.33333334,
+      "loop": false,
+      "tracks": [
+        {
+          "property": "position",
+          "path": "",
+          "keys": [
+            [
+              0,
+              1000,
+              0,
+              0,
+              -3000,
+              0,
+              0,
+              -3000,
+              0,
+              0
+            ],
+            [
+              0.33333334,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "property": "alpha",
+          "path": "",
+          "keys": [
+            [
+              0,
+              0,
+              3,
+              3
+            ],
+            [
+              0.16666667,
+              0.5,
+              3,
+              3
+            ],
+            [
+              0.33333334,
+              1,
+              0,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    "Cmn_Std_Out02_00_9": {
+      "source": "test-output/order06-09-resource-cohort/export-with-cardinfo/ExportedProject/Assets/AnimationClip/Cmn_Std_Out02_00_9.anim",
+      "sha256": "96ffac93cbb3b90d45e71a013610aef4e4e0541473d3800278b21b90099d15a0",
+      "duration": 0.33333334,
+      "loop": false,
+      "tracks": [
+        {
+          "property": "position",
+          "path": "",
+          "keys": [
+            [
+              0,
+              0,
+              0,
+              0,
+              3000,
+              0,
+              0,
+              3000,
+              0,
+              0
+            ],
+            [
+              0.33333334,
+              1000,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "property": "alpha",
+          "path": "",
+          "keys": [
+            [
+              0,
+              1,
+              -6,
+              -6
+            ],
+            [
+              0.16666667,
+              0,
+              0,
+              0
+            ],
+            [
+              0.33333334,
+              0,
               0,
               0
             ]
