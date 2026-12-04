@@ -1,6 +1,11 @@
 name: Build iOS resource-bootstrap IPA
 
 on:
+  push:
+    branches: [dev_build]
+    paths:
+      - 'build/**'
+      - '.github/workflows/build-ios.yml'
   workflow_dispatch:
     inputs:
       build_resource_fixture:
