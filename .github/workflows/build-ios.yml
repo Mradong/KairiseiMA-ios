@@ -19,6 +19,9 @@ jobs:
   build:
     runs-on: macos-15-intel
     timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: build
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,7 +33,7 @@ jobs:
         with:
           repository: kuuhaku1314/kairisei-ma-ch
           ref: d1a202eb539b99511e8a33f3975fac409ab545bf
-          path: source-review/kairisei-ma-ch
+          path: build/source-review/kairisei-ma-ch
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
@@ -63,11 +66,11 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          projectPath: ios-client
+          projectPath: build/ios-client
           unityVersion: 6000.3.26f1
           targetPlatform: iOS
           buildMethod: ${{ inputs.build_resource_fixture && 'Kairisei.Recovery.Editor.RecoveryBuild.BuildIOS' || 'Kairisei.Recovery.Editor.RecoveryBuild.BuildIOSPlayerOnly' }}
-          customParameters: -recoveryOutput ${{ github.workspace }}/build/iOS/Xcode -recoveryResourceOutput ${{ github.workspace }}/build/iOS/ServerContent
+          customParameters: -recoveryOutput ${{ github.workspace }}/build/output/iOS/Xcode -recoveryResourceOutput ${{ github.workspace }}/build/output/iOS/ServerContent
           versioning: None
           cacheUnityInstallationOnMac: false
           unityHubVersionOnMac: 3.22.6
@@ -87,10 +90,10 @@ jobs:
       - name: Archive device build and package unsigned IPA
         shell: bash
         run: |
-          bash scripts/Build-UnsignedIPA.sh "$GITHUB_WORKSPACE/build/iOS/Xcode" "$GITHUB_WORKSPACE/dist/connection-test-$GITHUB_RUN_ID"
+          bash scripts/Build-UnsignedIPA.sh "$GITHUB_WORKSPACE/build/output/iOS/Xcode" "$GITHUB_WORKSPACE/build/dist/connection-test-$GITHUB_RUN_ID"
           cp native/build/ios-arm64/native-build.json "dist/connection-test-$GITHUB_RUN_ID/native-build.json"
           if [[ "$BUILD_RESOURCE_FIXTURE" == true ]]; then
-            cp build/iOS/ServerContent/resource-build.json "dist/connection-test-$GITHUB_RUN_ID/resource-build.json"
+            cp "$GITHUB_WORKSPACE/build/output/iOS/ServerContent/resource-build.json" "dist/connection-test-$GITHUB_RUN_ID/resource-build.json"
           fi
         env:
           BUILD_RESOURCE_FIXTURE: ${{ inputs.build_resource_fixture }}
@@ -103,15 +106,15 @@ jobs:
           mkdir -p server-ios/server
           cp -R source-review/kairisei-ma-ch/server/. server-ios/server/
           git apply --directory=server-ios patches/ios-server.patch
-          export IOS_COMPILED_PROFILE="$GITHUB_WORKSPACE/build/iOS/ServerContent/ios-delivery.json"
+          export IOS_COMPILED_PROFILE="$GITHUB_WORKSPACE/build/output/iOS/ServerContent/ios-delivery.json"
           cd server-ios/server
-          CGO_ENABLED=0 go test ./internal/cnbootstrap -run 'Test(IOS|Platform|ModernLogin)' -count=1 -timeout=180s -json > "$GITHUB_WORKSPACE/dist/connection-test-$GITHUB_RUN_ID/ios-server-tests.jsonl"
+          CGO_ENABLED=0 go test ./internal/cnbootstrap -run 'Test(IOS|Platform|ModernLogin)' -count=1 -timeout=180s -json > "$GITHUB_WORKSPACE/build/dist/connection-test-$GITHUB_RUN_ID/ios-server-tests.jsonl"
       - name: Save iOS resource delivery package
         if: inputs.build_resource_fixture
         uses: actions/upload-artifact@v4
         with:
           name: ios-resource-delivery
-          path: build/iOS/ServerContent/
+          path: build/output/iOS/ServerContent/
           if-no-files-found: error
           retention-days: 7
       - name: Save sideload package and validation reports
@@ -119,9 +122,9 @@ jobs:
         with:
           name: ios-connection-test-unsigned
           path: |
-            dist/connection-test-*/*.ipa
-            dist/connection-test-*/*.json
-            dist/connection-test-*/*.jsonl
-            dist/connection-test-*/*.txt
+            build/dist/connection-test-*/*.ipa
+            build/dist/connection-test-*/*.json
+            build/dist/connection-test-*/*.jsonl
+            build/dist/connection-test-*/*.txt
           if-no-files-found: error
           retention-days: 7

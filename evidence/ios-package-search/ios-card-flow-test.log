@@ -1,4 +1,0 @@
-=== RUN   TestIOSCharacterCreateConnectFlow
---- PASS: TestIOSCharacterCreateConnectFlow (0.50s)
-PASS
-ok  	kairisei.local/server/internal/cnbootstrap	0.543s

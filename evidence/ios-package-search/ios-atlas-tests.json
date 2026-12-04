@@ -1,7 +1,0 @@
-{
-  "generatedAt": "2026-11-20T02:40:20.349Z",
-  "success": true,
-  "stdout": "PASS 10 atlas checks",
-  "stderr": "",
-  "scope": "Actual recovered Party atlas image dimensions and JSON coordinates, UV conversion and invalid frame checks in Windows .NET. No Unity texture import, rendered screenshot, iOS or device validation."
-}
